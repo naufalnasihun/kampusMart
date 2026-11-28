@@ -133,9 +133,9 @@ class _KasirShellState extends State<KasirShell> {
         Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth:1100), child: content)))),
       ]),
       bottomNavigationBar: isWide? null : BottomNavigationBar(
-        backgroundColor: Colors.red,
-        selectedItemColor: Colors.white,
-        unselectedItemColor: Colors.red[200],
+        backgroundColor: AppTheme.surface,
+        selectedItemColor: AppTheme.primary,
+        unselectedItemColor: AppTheme.muted,
         type: BottomNavigationBarType.fixed,
         currentIndex: nav,
         onTap: (i)=> setState(()=> nav=i),

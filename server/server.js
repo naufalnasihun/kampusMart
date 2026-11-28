@@ -153,11 +153,83 @@ app.post('/api/reset-password', async (req, res) => {
     }
 });
 
+// --- User Endpoints (admin) ---
+app.get('/api/users', async (req, res) => {
+    try {
+        const users = await User.find().select('-password').sort({ createdAt: 1 });
+        res.json(users);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.put('/api/users/:id', async (req, res) => {
+    try {
+        const { nama, email, nim, role, kelas, password } = req.body;
+        const user = await User.findById(req.params.id);
+        if (!user) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+
+        if (nama !== undefined) user.nama = nama;
+        if (email !== undefined) user.email = email;
+        if (nim !== undefined) user.nim = nim;
+        if (role !== undefined) user.role = role;
+        if (kelas !== undefined) user.kelas = kelas;
+        if (password) user.password = password; // di-hash oleh pre('save')
+
+        await user.save();
+        res.json({ message: 'Pengguna diperbarui' });
+    } catch (error) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.delete('/api/users/:id', async (req, res) => {
+    try {
+        await User.findByIdAndDelete(req.params.id);
+        res.json({ message: 'Pengguna dihapus' });
+    } catch (error) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
 // --- Menu Endpoints ---
 app.get('/api/menus', async (req, res) => {
     try {
-        const menus = await Menu.find({ tersedia: true });
+        const menus = await Menu.find().sort({ createdAt: 1 });
         res.json(menus);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.post('/api/menus', async (req, res) => {
+    try {
+        const { nama, kategori, harga, deskripsi, stok, tersedia, gambar } = req.body;
+        if (!nama || !kategori || harga === undefined) {
+            return res.status(400).json({ message: 'Nama, kategori, dan harga wajib diisi' });
+        }
+        const menu = new Menu({ nama, kategori, harga, deskripsi, stok, tersedia, gambar });
+        await menu.save();
+        res.status(201).json(menu);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.put('/api/menus/:id', async (req, res) => {
+    try {
+        const menu = await Menu.findByIdAndUpdate(req.params.id, req.body, { new: true });
+        if (!menu) return res.status(404).json({ message: 'Menu tidak ditemukan' });
+        res.json(menu);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.delete('/api/menus/:id', async (req, res) => {
+    try {
+        await Menu.findByIdAndDelete(req.params.id);
+        res.json({ message: 'Menu dihapus' });
     } catch (error) {
         res.status(500).json({ message: 'Server error' });
     }
@@ -166,10 +238,19 @@ app.get('/api/menus', async (req, res) => {
 // --- Order Endpoints ---
 app.post('/api/orders', async (req, res) => {
     try {
-        const { userId, items, totalHarga, catatan } = req.body;
-        const order = new Order({ userId, items, totalHarga, catatan });
+        const { nomor, userId, customerNama, nim, username, kelas, items, totalHarga, catatan, paymentMethod } = req.body;
+        const order = new Order({ nomor, userId, customerNama, nim, username, kelas, items, totalHarga, catatan, paymentMethod });
         await order.save();
         res.status(201).json(order);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.get('/api/orders', async (req, res) => {
+    try {
+        const orders = await Order.find().sort({ createdAt: -1 });
+        res.json(orders);
     } catch (error) {
         res.status(500).json({ message: 'Server error' });
     }
@@ -179,6 +260,17 @@ app.get('/api/orders/user/:userId', async (req, res) => {
     try {
         const orders = await Order.find({ userId: req.params.userId }).sort({ createdAt: -1 });
         res.json(orders);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.put('/api/orders/:id/status', async (req, res) => {
+    try {
+        const { status } = req.body;
+        const order = await Order.findByIdAndUpdate(req.params.id, { status }, { new: true });
+        if (!order) return res.status(404).json({ message: 'Pesanan tidak ditemukan' });
+        res.json(order);
     } catch (error) {
         res.status(500).json({ message: 'Server error' });
     }

@@ -1,9 +1,14 @@
 const mongoose = require('mongoose');
 
 const orderSchema = new mongoose.Schema({
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    nomor: { type: String }, // nomor pesanan (snapshot, mis. NU-24001)
+    userId: { type: String, required: true }, // users._id
+    customerNama: { type: String },
+    nim: { type: String },
+    username: { type: String },
+    kelas: { type: String },
     items: [{
-        menuId: { type: mongoose.Schema.Types.ObjectId, ref: 'Menu' },
+        menuId: { type: String },
         nama: String,
         harga: Number,
         qty: Number

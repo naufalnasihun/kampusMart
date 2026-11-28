@@ -1,8 +1,44 @@
+import 'dart:async';
 import 'dart:convert';
 import 'app_models.dart';
+import 'core/constants.dart';
 import 'core/storage.dart';
+import 'services/api_service.dart';
 
 class AppStore {
+  static final ApiService _api = ApiService();
+
+  /// Kirim perubahan ke backend bila mode backend aktif (bukan mock).
+  static void _sync(Future<void> Function() action) {
+    if (ApiConfig.useMock) return;
+    unawaited(action().catchError((_) {}));
+  }
+
+  /// Muat data dari backend saat aplikasi dibuka (mode backend nyata).
+  static Future<void> syncFromApi() async {
+    if (ApiConfig.useMock) return;
+    try {
+      final serverUsers = await _api.fetchUsers();
+      if (serverUsers.isNotEmpty) {
+        users
+          ..clear()
+          ..addAll(serverUsers);
+      }
+      final serverMenus = await _api.fetchMenus();
+      if (serverMenus.isNotEmpty) {
+        menus
+          ..clear()
+          ..addAll(serverMenus);
+      }
+      final serverOrders = await _api.fetchOrders();
+      pesanans
+        ..clear()
+        ..addAll(serverOrders);
+    } catch (_) {
+      // Gagal sinkronisasi: pertahankan data lokal yang sudah ada.
+    }
+  }
+
   static final List<AppUser> users = [
     AppUser(id: 'u1', nama: 'Admin UNHASY', email: 'admin@unhasy.ac.id', password: 'admin123', role: UserRole.admin, identitas: 'ADM001'),
     AppUser(id: 'u2', nama: 'Kasir Kantin', email: 'kasir@unhasy.ac.id', password: 'kasir123', role: UserRole.kasir, identitas: 'KSR001'),
@@ -68,9 +104,9 @@ class AppStore {
     ChatMessage(id: 'c3', pesananId: 'p2', senderId: 'u2', senderNama: 'Kasir Kantin', senderRole: UserRole.kasir, text: 'Sari, pesananmu diproses ya, estimasi 8 menit.', waktu: DateTime.now().subtract(const Duration(hours: 4))),
   ];
   static String nextNomor() => 'NU-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
-  static void addUser(AppUser u) { users.add(u); save(); }
-  static void updateUser(AppUser u){ final i=users.indexWhere((x)=>x.id==u.id); if(i!=-1) users[i]=u; save(); }
-  static void deleteUser(String id) { users.removeWhere((x)=>x.id==id); save(); }
+  static void addUser(AppUser u) { users.add(u); save(); _sync(() => _api.register(nama: u.nama, email: u.email, nim: u.identitas, password: u.password, role: u.role.name, kelas: u.kelas)); }
+  static void updateUser(AppUser u){ final i=users.indexWhere((x)=>x.id==u.id); if(i!=-1) users[i]=u; save(); _sync(() => _api.updateUser(u)); }
+  static void deleteUser(String id) { users.removeWhere((x)=>x.id==id); save(); _sync(() => _api.deleteUser(id)); }
 
   /// Reset password berdasarkan email/NIM (mode demo).
   static bool resetPasswordByEmail(String email, String newPassword) {
@@ -81,9 +117,9 @@ class AppStore {
     save();
     return true;
   }
-  static void addMenu(MenuItem m){ menus.add(m); save(); }
-  static void updateMenu(MenuItem m){ final i=menus.indexWhere((x)=>x.id==m.id); if(i!=-1) menus[i]=m; save(); }
-  static void deleteMenu(String id){ menus.removeWhere((x)=>x.id==id); save(); }
+  static void addMenu(MenuItem m){ menus.add(m); save(); _sync(() => _api.saveMenu(m)); }
+  static void updateMenu(MenuItem m){ final i=menus.indexWhere((x)=>x.id==m.id); if(i!=-1) menus[i]=m; save(); _sync(() => _api.saveMenu(m)); }
+  static void deleteMenu(String id){ menus.removeWhere((x)=>x.id==id); save(); _sync(() => _api.deleteMenu(id)); }
   static List<ChatMessage> chatFor(String id)=> chats.where((c)=>c.pesananId==id).toList()..sort((a,b)=>a.waktu.compareTo(b.waktu));
   static int unreadFor(String pid,String myId)=> chats.where((c)=>c.pesananId==pid && c.senderId!=myId && !c.readByReceiver).length;
   static void sendChat({required String pesananId, required String text}){ final me=currentUser!; chats.add(ChatMessage(id:'c${DateTime.now().millisecondsSinceEpoch}', pesananId:pesananId, senderId:me.id, senderNama:me.nama, senderRole:me.role, text:text.trim(), waktu:DateTime.now())); save(); }
@@ -92,9 +128,10 @@ class AppStore {
     final i = pesanans.indexWhere((x) => x.id == pid);
     if (i != -1) pesanans[i] = pesanans[i].copyWith(status: s);
     save();
+    _sync(() => _api.updateOrderStatus(pid, s));
   }
 
-  static void addPesanan(Pesanan p) { pesanans.add(p); save(); }
+  static void addPesanan(Pesanan p) { pesanans.add(p); save(); _sync(() => _api.createOrder(p)); }
 
   // --- Persistensi lokal (tanpa backend) ---
   static const _kUsers = 'store_users';

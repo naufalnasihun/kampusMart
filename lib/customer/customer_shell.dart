@@ -76,9 +76,6 @@ class CustomerShell extends StatelessWidget {
         CustomerAccount(),
       ],
       showBottomNav: true,
-      bottomNavColor: Colors.red,
-      bottomNavSelectedColor: Colors.white,
-      bottomNavUnselectedColor: Colors.red[200],
       headerActions: (context, nav, unread) => [
         IconButton(
           tooltip: 'Notifikasi',

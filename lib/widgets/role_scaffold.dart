@@ -168,7 +168,7 @@ class _RoleScaffoldState extends State<RoleScaffold> {
       bottomNavigationBar: isWide || !widget.showBottomNav
           ? null
           : BottomNavigationBar(
-              backgroundColor: widget.bottomNavColor ?? Colors.white,
+              backgroundColor: widget.bottomNavColor ?? AppTheme.surface,
               selectedItemColor: widget.bottomNavSelectedColor ?? AppTheme.primary,
               unselectedItemColor: widget.bottomNavUnselectedColor ?? AppTheme.muted,
               type: BottomNavigationBarType.fixed,

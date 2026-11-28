@@ -9,6 +9,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppStorage.init();
   AppStore.load();
+  await AppStore.syncFromApi();
   ThemeController.instance.load();
   runApp(const MyApp());
 }

@@ -365,9 +365,9 @@ class _AdminShellState extends State<AdminShell> {
       bottomNavigationBar: isWide
           ? null
           : BottomNavigationBar(
-              backgroundColor: Colors.red,
-              selectedItemColor: Colors.white,
-              unselectedItemColor: Colors.red[200],
+              backgroundColor: AppTheme.surface,
+              selectedItemColor: AppTheme.primary,
+              unselectedItemColor: AppTheme.muted,
               type: BottomNavigationBarType.fixed,
               currentIndex: _idx,
               onTap: (i) => setState(() => _idx = i),
