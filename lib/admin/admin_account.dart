@@ -4,6 +4,7 @@ import '../app_store.dart';
 import '../app_models.dart';
 import '../login_page.dart';
 import '../services/auth_service.dart';
+import '../core/theme_controller.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key});
@@ -36,7 +37,7 @@ class _AccountPageState extends State<AccountPage> {
     return ListTile(
       leading: Icon(icon, color: AppTheme.primary),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+      trailing: Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
       onTap: onTap,
     );
   }
@@ -70,7 +71,14 @@ class _AccountPageState extends State<AccountPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           const ListTile(title: Text('Pengaturan', style: TextStyle(fontWeight: FontWeight.w800))),
-          SwitchListTile(title: const Text('Mode Gelap'), value: false, onChanged: (v) {}),
+          ValueListenableBuilder<bool>(
+            valueListenable: ThemeController.instance,
+            builder: (context, dark, _) => SwitchListTile(
+              title: const Text('Mode Gelap'),
+              value: dark,
+              onChanged: (v) => ThemeController.instance.toggle(v),
+            ),
+          ),
           SwitchListTile(title: const Text('Notifikasi Push'), value: true, onChanged: (v) {}),
         ],
       ),
@@ -96,7 +104,7 @@ class _AccountPageState extends State<AccountPage> {
       children: [
         const Text('Akun Saya', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text('Kelola profil dan preferensi akun Anda.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+        Text('Kelola profil dan preferensi akun Anda.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
         const SizedBox(height: 16),
         Card(
           child: Padding(
@@ -119,8 +127,8 @@ class _AccountPageState extends State<AccountPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(user?.nama ?? 'User', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                          Text(user?.email ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
-                          if (user != null) Text(user.identitas, style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                          Text(user?.email ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.muted, fontSize: 13)),
+                          if (user != null) Text(user.identitas, style: TextStyle(color: AppTheme.muted, fontSize: 12)),
                         ],
                       ),
                     ),

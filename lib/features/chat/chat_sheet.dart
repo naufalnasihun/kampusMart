@@ -64,8 +64,8 @@ class _ChatSheetState extends State<ChatSheet> {
                       Container(width: 36, height: 36, decoration: BoxDecoration(color: AppTheme.primarySoft, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.chat_bubble_rounded, color: AppTheme.primary, size: 18)),
                       const SizedBox(width: 10),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Chat Pesanan ${widget.nomor}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: AppTheme.ink)),
-                        const Text('Pembeli ↔ Kasir — tanya ketersediaan, catatan', style: TextStyle(fontSize: 11, color: AppTheme.muted)),
+                        Text('Chat Pesanan ${widget.nomor}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: AppTheme.ink)),
+                        Text('Pembeli ↔ Kasir — tanya ketersediaan, catatan', style: TextStyle(fontSize: 11, color: AppTheme.muted)),
                       ])),
                       IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
                     ]),
@@ -83,8 +83,8 @@ class _ChatSheetState extends State<ChatSheet> {
                       padding: const EdgeInsets.only(right: 8),
                       child: ActionChip(
                         label: Text(q, style: const TextStyle(fontSize: 12)),
-                        side: const BorderSide(color: AppTheme.line),
-                        backgroundColor: Colors.white,
+                        side: BorderSide(color: AppTheme.line),
+                        backgroundColor: AppTheme.surface,
                         onPressed: () { ctrl.text = q; send(); },
                       ),
                     ),
@@ -99,9 +99,9 @@ class _ChatSheetState extends State<ChatSheet> {
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
                           Container(width: 56, height: 56, decoration: BoxDecoration(color: AppTheme.primarySoft, borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.forum_rounded, color: AppTheme.primary)),
                           const SizedBox(height: 10),
-                          const Text('Belum ada chat', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.ink)),
+                          Text('Belum ada chat', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.ink)),
                           const SizedBox(height: 4),
-                          const Text('Tanya ketersediaan bahan, request tanpa cabe, atau jam ambil.', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 12.5)),
+                          Text('Tanya ketersediaan bahan, request tanpa cabe, atau jam ambil.', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 12.5)),
                         ]),
                       )
                     : ListView.builder(
@@ -119,7 +119,7 @@ class _ChatSheetState extends State<ChatSheet> {
                                 margin: const EdgeInsets.only(bottom: 8),
                                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                                 decoration: BoxDecoration(
-                                  color: mine ? AppTheme.primary : Colors.white,
+                                  color: mine ? AppTheme.primary : AppTheme.surface,
                                   borderRadius: BorderRadius.circular(14).copyWith(
                                     bottomRight: mine ? const Radius.circular(4) : null,
                                     bottomLeft: !mine ? const Radius.circular(4) : null,
@@ -149,13 +149,13 @@ class _ChatSheetState extends State<ChatSheet> {
               // input
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppTheme.line))),
+                decoration: BoxDecoration(color: AppTheme.surface, border: Border(top: BorderSide(color: AppTheme.line))),
                 child: Row(children: [
                   Expanded(child: TextField(
                     controller: ctrl,
                     textInputAction: TextInputAction.send,
                     minLines: 1, maxLines: 4,
-                    decoration: InputDecoration(hintText: 'Tulis pesan...', contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: AppTheme.line))),
+                    decoration: InputDecoration(hintText: 'Tulis pesan...', contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: AppTheme.line))),
                     onSubmitted: (_) => send(),
                   )),
                   const SizedBox(width: 8),
@@ -179,7 +179,7 @@ Future<void> openChat(BuildContext context, {required String pesananId, required
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppTheme.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     builder: (_) => ChatSheet(pesananId: pesananId, nomor: nomor),
   ).then((_) {

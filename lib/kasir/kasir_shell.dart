@@ -92,7 +92,7 @@ class _KasirShellState extends State<KasirShell> {
       selectedIndex: nav,
       onDestinationSelected: (i)=> setState(()=> nav=i),
       extended: !collapsed,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.surface,
       destinations:[
         const NavigationRailDestination(icon: Icon(Icons.receipt_long_rounded), label: Text('Pesanan')),
         NavigationRailDestination(icon: Badge(label: Text('$unreadAll'), isLabelVisible: unreadAll>0, child: const Icon(Icons.chat_bubble_rounded)), label: const Text('Chat')),
@@ -125,7 +125,7 @@ class _KasirShellState extends State<KasirShell> {
         ]),
       ),
       body: Row(children:[
-        if(isWide) Container(decoration: const BoxDecoration(color: Colors.white, border: Border(right: BorderSide(color: AppTheme.line))), child: Column(children:[
+        if(isWide) Container(decoration: BoxDecoration(color: AppTheme.surface, border: Border(right: BorderSide(color: AppTheme.line))), child: Column(children:[
           Expanded(child: rail),
           const Divider(height:1),
           Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: collapsed?56:200, child: collapsed ? IconButton(onPressed: logout, tooltip: 'Keluar', icon: const Icon(Icons.logout_rounded, size:18)) : OutlinedButton.icon(onPressed: logout, icon: const Icon(Icons.logout_rounded, size:18), label: const Text('Keluar')))),
@@ -166,11 +166,11 @@ class _KasirShellState extends State<KasirShell> {
         ]),
         const SizedBox(height:10),
         Wrap(spacing:8, runSpacing:8, crossAxisAlignment: WrapCrossAlignment.center, children:[
-          const Text('Filter:', style: TextStyle(color: AppTheme.muted, fontSize:12)),
+          Text('Filter:', style: TextStyle(color: AppTheme.muted, fontSize:12)),
           ChoiceChip(label: const Text('Semua'), selected: filter==null, onSelected: (_)=> setState(()=> filter=null)),
           for(final s in OrderStatus.values) ChoiceChip(label: Text(statusLabel(s)), selected: filter==s, onSelected: (_)=> setState(()=> filter=s)),
         ]),
-        const SizedBox(height:4), const Text('Admin & Kasir melihat nama, NIM, username jelas. Ubah status bertahap: Menunggu → Diproses → Siap Diambil → Selesai. Chat untuk ketersediaan.', style: TextStyle(fontSize:11, color: AppTheme.muted)),
+        const SizedBox(height:4), Text('Admin & Kasir melihat nama, NIM, username jelas. Ubah status bertahap: Menunggu → Diproses → Siap Diambil → Selesai. Chat untuk ketersediaan.', style: TextStyle(fontSize:11, color: AppTheme.muted)),
         const SizedBox(height:12),
         if(list.isEmpty) emptyState(icon: Icons.receipt_long_rounded, title:'Tidak ada pesanan', subtitle:'Ubah pencarian atau filter.')
         else for(int i=0;i<list.length;i++)...[ _tile(list[i]), if(i!=list.length-1) const Divider(height:20)],
@@ -182,7 +182,7 @@ class _KasirShellState extends State<KasirShell> {
     final all=[...AppStore.pesanans]..sort((a,b)=> b.waktu.compareTo(a.waktu));
     final me=AppStore.currentUser!.id;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children:[
-      const Text('Chat Pembeli', style: TextStyle(fontWeight: FontWeight.w900, fontSize:18)), const SizedBox(height:4), const Text('Balas chat per pesanan — informasikan ketersediaan bahan, estimasi, atau request.', style: TextStyle(fontSize:12, color: AppTheme.muted)),
+      const Text('Chat Pembeli', style: TextStyle(fontWeight: FontWeight.w900, fontSize:18)), const SizedBox(height:4), Text('Balas chat per pesanan — informasikan ketersediaan bahan, estimasi, atau request.', style: TextStyle(fontSize:12, color: AppTheme.muted)),
       const SizedBox(height:12),
       if(all.isEmpty) Card(child: Padding(padding: const EdgeInsets.all(16), child: emptyState(icon: Icons.chat_bubble_rounded, title:'Belum ada pesanan', subtitle:'Chat muncul setelah ada pesanan.')))
       else for(final p in all) Card(
@@ -194,17 +194,17 @@ class _KasirShellState extends State<KasirShell> {
             const SizedBox(width:12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[
               Row(children:[Text(p.nomor, style: const TextStyle(fontWeight: FontWeight.w800, fontSize:13)), const SizedBox(width:8), badgeStatus(statusLabel(p.status))]),
-              Text('${p.customerNama} • ${p.nim} • ${p.username}', maxLines:1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize:11, color: AppTheme.muted)),
+              Text('${p.customerNama} • ${p.nim} • ${p.username}', maxLines:1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize:11, color: AppTheme.muted)),
               Builder(builder:(_){
                 final last=AppStore.chatFor(p.id).isEmpty? null : AppStore.chatFor(p.id).last;
-                return Text(last==null? p.items.map((e)=>'${e.nama} x${e.qty}').join(', ') : '${last.senderNama}: ${last.text}', maxLines:1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize:12, color: AppTheme.muted));
+                return Text(last==null? p.items.map((e)=>'${e.nama} x${e.qty}').join(', ') : '${last.senderNama}: ${last.text}', maxLines:1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize:12, color: AppTheme.muted));
               }),
             ])),
             const SizedBox(width:8),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children:[
               Builder(builder:(_){
                 final u=AppStore.unreadFor(p.id, me);
-                return u>0? Container(padding: const EdgeInsets.symmetric(horizontal:7,vertical:3), decoration: BoxDecoration(color: AppTheme.error, borderRadius: BorderRadius.circular(999)), child: Text('$u baru', style: const TextStyle(color: Colors.white, fontSize:11, fontWeight: FontWeight.w800))): const Icon(Icons.chevron_right_rounded, color: AppTheme.muted);
+                return u>0? Container(padding: const EdgeInsets.symmetric(horizontal:7,vertical:3), decoration: BoxDecoration(color: AppTheme.error, borderRadius: BorderRadius.circular(999)), child: Text('$u baru', style: const TextStyle(color: Colors.white, fontSize:11, fontWeight: FontWeight.w800))): Icon(Icons.chevron_right_rounded, color: AppTheme.muted);
               }),
               const SizedBox(height:4),
               FilledButton(onPressed: ()=> openChat(context, pesananId: p.id, nomor: p.nomor).then((_)=> setState((){})), style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal:10, vertical:8), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap), child: const Text('Balas', style: TextStyle(fontSize:12))),
@@ -219,7 +219,7 @@ class _KasirShellState extends State<KasirShell> {
     return StatefulBuilder(builder: (context,setLocal){
       final filtered=AppStore.menus;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children:[
-        const Text('Menu Kantin', style: TextStyle(fontWeight: FontWeight.w900, fontSize:18)), const SizedBox(height:4), const Text('Lihat ketersediaan — ubah status tersedia/habis cepat untuk informasikan pembeli via chat.', style: TextStyle(fontSize:12, color: AppTheme.muted)),
+        const Text('Menu Kantin', style: TextStyle(fontWeight: FontWeight.w900, fontSize:18)), const SizedBox(height:4), Text('Lihat ketersediaan — ubah status tersedia/habis cepat untuk informasikan pembeli via chat.', style: TextStyle(fontSize:12, color: AppTheme.muted)),
         const SizedBox(height:12),
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children:[
           for(final m in filtered) Padding(
@@ -227,7 +227,7 @@ class _KasirShellState extends State<KasirShell> {
             child: Row(children:[
               Container(width:44,height:44, decoration: BoxDecoration(color: AppTheme.primarySoft, borderRadius: BorderRadius.circular(10)), child: Icon(m.kategori=='Minuman'? Icons.local_cafe_rounded : m.kategori=='Snack'? Icons.cookie_rounded : Icons.restaurant_rounded, color: AppTheme.primary)),
               const SizedBox(width:10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[Text(m.nama, style: const TextStyle(fontWeight: FontWeight.w700, fontSize:13), maxLines:1, overflow: TextOverflow.ellipsis), Text('${m.kategori} • ${rupiah(m.harga)}', style: const TextStyle(fontSize:12, color: AppTheme.muted))])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[Text(m.nama, style: const TextStyle(fontWeight: FontWeight.w700, fontSize:13), maxLines:1, overflow: TextOverflow.ellipsis), Text('${m.kategori} • ${rupiah(m.harga)}', style: TextStyle(fontSize:12, color: AppTheme.muted))])),
               Switch(value: m.tersedia, activeThumbColor: AppTheme.primary, onChanged: (v){ setState(()=> m.tersedia=v); setLocal(()=> {}); showSuccess(context, '${m.nama} → ${v?'Tersedia':'Habis'}'); }),
             ]),
           ),
@@ -244,11 +244,11 @@ class _KasirShellState extends State<KasirShell> {
         Row(children:[
           CircleAvatar(radius:28, backgroundColor: AppTheme.primary, child: Text(u.nama.isNotEmpty?u.nama[0].toUpperCase():'?', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize:20))),
           const SizedBox(width:12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[Text(u.nama, style: const TextStyle(fontWeight: FontWeight.w900, fontSize:16)), Text(u.email, style: const TextStyle(color: AppTheme.muted, fontSize:13)), Text('${u.identitas} • Kasir', style: const TextStyle(color: AppTheme.muted, fontSize:12))])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[Text(u.nama, style: const TextStyle(fontWeight: FontWeight.w900, fontSize:16)), Text(u.email, style: TextStyle(color: AppTheme.muted, fontSize:13)), Text('${u.identitas} • Kasir', style: TextStyle(color: AppTheme.muted, fontSize:12))])),
           badgeRole('Kasir'),
         ]),
         const SizedBox(height:14),
-        Container(padding: const EdgeInsets.symmetric(horizontal:12,vertical:10), decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppTheme.line)), child: Row(children:[const Icon(Icons.info_outline_rounded, size:18, color: AppTheme.muted), const SizedBox(width:8), const Expanded(child: Text('Kasir hanya kelola pesanan & chat. Manajemen pengguna/menu khusus Admin.', style: TextStyle(fontSize:12, color: AppTheme.muted, height:1.3)))])),
+        Container(padding: const EdgeInsets.symmetric(horizontal:12,vertical:10), decoration: BoxDecoration(color: AppTheme.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppTheme.line)), child: Row(children:[Icon(Icons.info_outline_rounded, size:18, color: AppTheme.muted), const SizedBox(width:8), Expanded(child: Text('Kasir hanya kelola pesanan & chat. Manajemen pengguna/menu khusus Admin.', style: TextStyle(fontSize:12, color: AppTheme.muted, height:1.3)))])),
         const SizedBox(height:12),
         Row(children:[Expanded(child: OutlinedButton.icon(onPressed: ()=> showInfo(context,'Ganti password via API'), icon: const Icon(Icons.lock_reset_rounded, size:18), label: const Text('Ganti Password'))), const SizedBox(width:10), Expanded(child: FilledButton.icon(onPressed: logout, icon: const Icon(Icons.logout_rounded, size:18), label: const Text('Keluar'), style: FilledButton.styleFrom(backgroundColor: AppTheme.error)))]),
       ]))),
@@ -264,13 +264,13 @@ class _KasirShellState extends State<KasirShell> {
         const SizedBox(width:12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[
           Wrap(spacing:6, crossAxisAlignment: WrapCrossAlignment.center, children:[Text(p.nomor, style: const TextStyle(fontWeight: FontWeight.w800, fontSize:13)), badgeStatus(statusLabel(p.status)), if(unread>0) Container(padding: const EdgeInsets.symmetric(horizontal:6,vertical:2), decoration: BoxDecoration(color: AppTheme.error, borderRadius: BorderRadius.circular(999)), child: Text('$unread chat', style: const TextStyle(color: Colors.white, fontSize:10, fontWeight: FontWeight.w800)))]),
-          Text('${p.customerNama} • ${p.nim} • ${p.username} • ${_fmt(p.waktu)} • ${rupiah(p.total)}', style: const TextStyle(fontSize:11, color: AppTheme.muted), maxLines:1, overflow: TextOverflow.ellipsis),
-          Text(p.items.map((e)=>'${e.nama} x${e.qty} ${rupiah(e.harga)}→${rupiah(e.subtotal)}').join(', '), maxLines:1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize:11.5, color: AppTheme.muted)),
+          Text('${p.customerNama} • ${p.nim} • ${p.username} • ${_fmt(p.waktu)} • ${rupiah(p.total)}', style: TextStyle(fontSize:11, color: AppTheme.muted), maxLines:1, overflow: TextOverflow.ellipsis),
+          Text(p.items.map((e)=>'${e.nama} x${e.qty} ${rupiah(e.harga)}→${rupiah(e.subtotal)}').join(', '), maxLines:1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize:11.5, color: AppTheme.muted)),
         ])),
       ]),
       const SizedBox(height:6),
-      Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: AppTheme.line)), child: Column(children:[
-        for(final it in p.items) Padding(padding: const EdgeInsets.only(bottom:2), child: Row(children:[Expanded(child: Text(it.nama, style: const TextStyle(fontSize:11.5, fontWeight: FontWeight.w600))), Text('x${it.qty}', style: const TextStyle(fontSize:11, color: AppTheme.muted)), const SizedBox(width:6), SizedBox(width:70, child: Text(rupiah(it.harga), textAlign: TextAlign.right, style: const TextStyle(fontSize:11, color: AppTheme.muted))), const SizedBox(width:6), SizedBox(width:80, child: Text(rupiah(it.subtotal), textAlign: TextAlign.right, style: const TextStyle(fontSize:11.5, fontWeight: FontWeight.w800)))])),
+      Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: AppTheme.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppTheme.line)), child: Column(children:[
+        for(final it in p.items) Padding(padding: const EdgeInsets.only(bottom:2), child: Row(children:[Expanded(child: Text(it.nama, style: const TextStyle(fontSize:11.5, fontWeight: FontWeight.w600))), Text('x${it.qty}', style: TextStyle(fontSize:11, color: AppTheme.muted)), const SizedBox(width:6), SizedBox(width:70, child: Text(rupiah(it.harga), textAlign: TextAlign.right, style: TextStyle(fontSize:11, color: AppTheme.muted))), const SizedBox(width:6), SizedBox(width:80, child: Text(rupiah(it.subtotal), textAlign: TextAlign.right, style: const TextStyle(fontSize:11.5, fontWeight: FontWeight.w800)))])),
         const Divider(height:8), Row(children:[const Text('Total', style: TextStyle(fontWeight: FontWeight.w800, fontSize:11)), const Spacer(), Text(rupiah(p.total), style: const TextStyle(fontWeight: FontWeight.w900, fontSize:12, color: AppTheme.primary))]),
       ])),
       const SizedBox(height:8),
@@ -292,6 +292,6 @@ class _KasirShellState extends State<KasirShell> {
   }
 }
 Widget _kStat({required IconData icon, required Color color, required String label, required String value}){
-  return Card(child: Padding(padding: const EdgeInsets.all(14), child: Row(children:[Container(width:40,height:40, decoration: BoxDecoration(color: color.withValues(alpha:0.14), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: color, size:20)), const SizedBox(width:12), Column(crossAxisAlignment: CrossAxisAlignment.start, children:[Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize:18, color: AppTheme.ink)), Text(label, style: const TextStyle(fontSize:12, color: AppTheme.muted, fontWeight: FontWeight.w600))])])));
+  return Card(child: Padding(padding: const EdgeInsets.all(14), child: Row(children:[Container(width:40,height:40, decoration: BoxDecoration(color: color.withValues(alpha:0.14), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: color, size:20)), const SizedBox(width:12), Column(crossAxisAlignment: CrossAxisAlignment.start, children:[Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize:18, color: AppTheme.ink)), Text(label, style: TextStyle(fontSize:12, color: AppTheme.muted, fontWeight: FontWeight.w600))])])));
 }
 String _fmt(DateTime d)=> '${d.day}/${d.month} ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';

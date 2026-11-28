@@ -32,7 +32,7 @@ class _MenuDetailPageState extends State<MenuDetailPage> {
           const SizedBox(height: 16),
           Text(m.nama, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
           const SizedBox(height: 4),
-          Text(m.kategori, style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
+          Text(m.kategori, style: TextStyle(color: AppTheme.muted, fontSize: 13)),
           const SizedBox(height: 12),
           Text(m.deskripsi, style: const TextStyle(fontSize: 13.5, height: 1.5)),
           const SizedBox(height: 16),
@@ -42,7 +42,7 @@ class _MenuDetailPageState extends State<MenuDetailPage> {
             Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: available ? AppTheme.success.withValues(alpha: 0.12) : AppTheme.error.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)), child: Text(available ? 'Tersedia' : 'Habis', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: available ? AppTheme.success : AppTheme.error))),
           ]),
           const SizedBox(height: 4),
-          Text('Stok: ${m.stok}', style: const TextStyle(fontSize: 12, color: AppTheme.muted)),
+          Text('Stok: ${m.stok}', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
           const SizedBox(height: 20),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             IconButton(onPressed: _qty > 1 ? () => setState(() => _qty--) : null, icon: const Icon(Icons.remove_circle_outline_rounded)),

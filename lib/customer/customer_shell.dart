@@ -42,8 +42,8 @@ class CustomerShell extends StatelessWidget {
             const Text('Notifikasi', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
             const SizedBox(height: 12),
             if (orders.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Text('Belum ada notifikasi. Pesananmu akan tampil di sini.', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 13)),
               )
             else

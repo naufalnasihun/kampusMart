@@ -22,7 +22,7 @@ class AdminDashboard extends StatelessWidget {
       children: [
         Text('Halo, ${AppStore.currentUser?.nama ?? 'Admin'}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text('Pantau penjualan, pesanan, menu, dan pengguna kantin.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+        Text('Pantau penjualan, pesanan, menu, dan pengguna kantin.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
         const SizedBox(height: 16),
         GridView.count(
           crossAxisCount: MediaQuery.of(context).size.width > 700 ? 4 : 2,
@@ -77,8 +77,8 @@ class AdminDashboard extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(val, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: AppTheme.ink)),
-                Text(title, style: const TextStyle(color: AppTheme.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(val, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: AppTheme.ink)),
+                Text(title, style: TextStyle(color: AppTheme.muted, fontSize: 12, fontWeight: FontWeight.w600)),
               ],
             ),
           ],
@@ -113,12 +113,12 @@ class AdminDashboard extends StatelessWidget {
                       badgeStatus(statusLabel(p.status)),
                     ],
                   ),
-                  Text('${p.customerNama} • ${p.nim}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+                  Text('${p.customerNama} • ${p.nim}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: AppTheme.muted)),
                   Text('${p.items.length} item • ${rupiah(p.total)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+            Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
           ],
         ),
       ),

@@ -35,7 +35,7 @@ class AdminAnalitik extends StatelessWidget {
       children: [
         const Text('Analitik', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Ringkasan performa penjualan kantin berdasarkan data pesanan.',
           style: TextStyle(fontSize: 12, color: AppTheme.muted),
         ),
@@ -71,7 +71,7 @@ class AdminAnalitik extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: top5.isEmpty
-                ? const Text('Belum ada data penjualan menu.', style: TextStyle(color: AppTheme.muted, fontSize: 13))
+                ? Text('Belum ada data penjualan menu.', style: TextStyle(color: AppTheme.muted, fontSize: 13))
                 : Column(
                     children: [
                       for (int i = 0; i < top5.length; i++) ...[
@@ -102,9 +102,9 @@ class AdminAnalitik extends StatelessWidget {
                 child: Icon(icon, color: color, size: 18),
               ),
               const SizedBox(height: 10),
-              Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppTheme.ink)),
+              Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppTheme.ink)),
               const SizedBox(height: 2),
-              Text(title, style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+              Text(title, style: TextStyle(fontSize: 11, color: AppTheme.muted)),
             ],
           ),
         ),
@@ -121,7 +121,7 @@ class AdminAnalitik extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(statusLabel(status), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.ink))),
+              Expanded(child: Text(statusLabel(status), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.ink))),
               Text('$count pesanan', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: AppTheme.primary)),
             ],
           ),
@@ -158,7 +158,7 @@ class AdminAnalitik extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text(nama, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.ink))),
+                  Expanded(child: Text(nama, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.ink))),
                   const SizedBox(width: 8),
                   Text('$qty terjual', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: AppTheme.primary)),
                 ],

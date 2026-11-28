@@ -51,7 +51,7 @@ class AdminNotifikasi extends StatelessWidget {
       children: [
         const Text('Notifikasi', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Pemberitahuan pesanan dan kondisi stok yang perlu ditindaklanjuti.',
           style: TextStyle(fontSize: 12, color: AppTheme.muted),
         ),
@@ -79,12 +79,12 @@ class AdminNotifikasi extends StatelessWidget {
           decoration: BoxDecoration(color: n.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
           child: Icon(n.icon, color: n.color, size: 20),
         ),
-        title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: AppTheme.ink)),
+        title: Text(n.title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: AppTheme.ink)),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Text(n.subtitle, style: const TextStyle(fontSize: 12, color: AppTheme.muted)),
+          child: Text(n.subtitle, style: TextStyle(fontSize: 12, color: AppTheme.muted)),
         ),
-        trailing: Text(_fmt(n.waktu), style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+        trailing: Text(_fmt(n.waktu), style: TextStyle(fontSize: 11, color: AppTheme.muted)),
       ),
     );
   }

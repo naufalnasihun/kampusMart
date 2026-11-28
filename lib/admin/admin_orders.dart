@@ -13,11 +13,25 @@ class AdminOrders extends StatefulWidget {
 
 class _AdminOrdersState extends State<AdminOrders> {
   OrderStatus? _filter;
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   List<Pesanan> get _filtered {
+    final q = _query.trim().toLowerCase();
     return AppStore.pesanans.where((p) {
       if (_filter != null && p.status != _filter) return false;
-      return true;
+      if (q.isEmpty) return true;
+      return p.nomor.toLowerCase().contains(q) ||
+          p.customerNama.toLowerCase().contains(q) ||
+          p.nim.toLowerCase().contains(q) ||
+          p.username.toLowerCase().contains(q) ||
+          p.items.any((it) => it.nama.toLowerCase().contains(q));
     }).toList()..sort((a, b) => b.waktu.compareTo(a.waktu));
   }
 
@@ -29,7 +43,27 @@ class _AdminOrdersState extends State<AdminOrders> {
       children: [
         const Text('Pesanan', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text('Kelola semua pesanan dari semua customer.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+        Text('Kelola semua pesanan dari semua customer.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _search,
+          textInputAction: TextInputAction.search,
+          onChanged: (v) => setState(() => _query = v),
+          decoration: InputDecoration(
+            hintText: 'Cari nomor, nama, NIM, atau menu…',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Bersihkan',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () {
+                      _search.clear();
+                      setState(() => _query = '');
+                    },
+                  ),
+          ),
+        ),
         const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -42,7 +76,11 @@ class _AdminOrdersState extends State<AdminOrders> {
         ),
         const SizedBox(height: 12),
         if (list.isEmpty)
-          emptyState(icon: Icons.receipt_long_rounded, title: 'Tidak ada pesanan', subtitle: 'Belum ada transaksi hari ini.')
+          emptyState(
+            icon: Icons.search_off_rounded,
+            title: 'Tidak ada pesanan',
+            subtitle: _query.isEmpty ? 'Belum ada transaksi hari ini.' : 'Tidak ada pesanan yang cocok dengan "$_query".',
+          )
         else
           Card(
             child: Padding(
@@ -94,13 +132,13 @@ class _AdminOrdersState extends State<AdminOrders> {
                       badgeStatus(statusLabel(p.status)),
                     ],
                   ),
-                  Text('${p.customerNama} • ${p.nim} • ${p.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
-                  Text(p.items.map((e) => '${e.nama} x${e.qty}').join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: AppTheme.muted)),
+                  Text('${p.customerNama} • ${p.nim} • ${p.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: AppTheme.muted)),
+                  Text(p.items.map((e) => '${e.nama} x${e.qty}').join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: AppTheme.muted)),
                   Text(rupiah(p.total), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.primary)),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+            Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
           ],
         ),
       ),

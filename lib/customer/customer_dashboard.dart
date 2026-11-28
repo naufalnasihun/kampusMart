@@ -131,7 +131,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
         // Greeting
         Text('Selamat datang, ${user?.nama ?? 'Mahasiswa'} 👋', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 2),
-        const Text('Mau pesan apa hari ini?', style: TextStyle(color: AppTheme.muted, fontSize: 13)),
+        Text('Mau pesan apa hari ini?', style: TextStyle(color: AppTheme.muted, fontSize: 13)),
         const SizedBox(height: 14),
 
         // Search
@@ -141,7 +141,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
             hintText: 'Cari makanan atau minuman...',
             prefixIcon: const Icon(Icons.search_rounded),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: AppTheme.surface,
           ),
         ),
         const SizedBox(height: 14),
@@ -291,8 +291,8 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
                   const Text('Buka', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.success)),
                 ]),
                 const SizedBox(height: 6),
-                const Text('Jam: 08.00 – 21.00', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
-                const Text('Lokasi: Kantin Kampus', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                Text('Jam: 08.00 – 21.00', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                Text('Lokasi: Kantin Kampus', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
               ],
             ),
           ),

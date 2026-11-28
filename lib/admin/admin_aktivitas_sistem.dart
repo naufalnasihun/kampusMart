@@ -16,7 +16,7 @@ class AdminAktivitasSistem extends StatelessWidget {
       children: [
         const Text('Aktivitas Sistem', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Catatan aktivitas pesanan terbaru pada sistem kantin.',
           style: TextStyle(fontSize: 12, color: AppTheme.muted),
         ),
@@ -71,7 +71,7 @@ class AdminAktivitasSistem extends StatelessWidget {
                           Expanded(
                             child: Text(
                               'Pesanan ${p.nomor} dibuat oleh ${p.customerNama}',
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.ink),
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.ink),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -81,9 +81,9 @@ class AdminAktivitasSistem extends StatelessWidget {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          const Icon(Icons.schedule_rounded, size: 13, color: AppTheme.muted),
+                          Icon(Icons.schedule_rounded, size: 13, color: AppTheme.muted),
                           const SizedBox(width: 5),
-                          Text(_fmt(p.waktu), style: const TextStyle(fontSize: 11.5, color: AppTheme.muted)),
+                          Text(_fmt(p.waktu), style: TextStyle(fontSize: 11.5, color: AppTheme.muted)),
                         ],
                       ),
                     ],

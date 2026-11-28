@@ -42,7 +42,7 @@ class ReceiptPage extends StatelessWidget {
                 // Kartu struk — ukuran cocok thermal 58/80 dan A4
                 Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppTheme.surface,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppTheme.line),
                   ),
@@ -52,7 +52,7 @@ class ReceiptPage extends StatelessWidget {
                       // Header struk
                       Container(
                         padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           border: Border(bottom: BorderSide(color: AppTheme.line)),
                         ),
                         child: Column(
@@ -64,9 +64,9 @@ class ReceiptPage extends StatelessWidget {
                               child: const Icon(Icons.receipt_long_rounded, color: Colors.white, size: 22),
                             ),
                             const SizedBox(height: 10),
-                            const Text('Nongkrongin Univ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: AppTheme.ink, letterSpacing: -0.3)),
+                            Text('Nongkrongin Univ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: AppTheme.ink, letterSpacing: -0.3)),
                             const SizedBox(height: 2),
-                            const Text('Kantin Kampus • Pesan • Ambil', style: TextStyle(fontSize: 11, color: AppTheme.muted)),
+                            Text('Kantin Kampus • Pesan • Ambil', style: TextStyle(fontSize: 11, color: AppTheme.muted)),
                             const SizedBox(height: 10),
                             Container(height: 1, color: AppTheme.line),
                             const SizedBox(height: 10),
@@ -88,7 +88,7 @@ class ReceiptPage extends StatelessWidget {
                             const SizedBox(height: 6),
                             _row('Tanggal & Waktu', _fmtFull(pesanan.waktu)),
                             const Divider(height: 18),
-                            const Text('Identitas Mahasiswa', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: AppTheme.ink)),
+                            Text('Identitas Mahasiswa', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: AppTheme.ink)),
                             const SizedBox(height: 8),
                             _row('Nama Lengkap', pesanan.customerNama),
                             const SizedBox(height: 4),
@@ -110,19 +110,19 @@ class ReceiptPage extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Rincian Pesanan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: AppTheme.ink)),
+                            Text('Rincian Pesanan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: AppTheme.ink)),
                             const SizedBox(height: 10),
                             // header tabel
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(8), border: Border.all(color: AppTheme.line)),
-                              child: Row(children: const [
+                              decoration: BoxDecoration(color: AppTheme.bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppTheme.line)),
+                              child: Row(children: [
                                 Expanded(flex: 5, child: Text('Menu', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppTheme.muted))),
-                                SizedBox(width: 8),
+                                const SizedBox(width: 8),
                                 SizedBox(width: 32, child: Text('Jml', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppTheme.muted))),
-                                SizedBox(width: 8),
+                                const SizedBox(width: 8),
                                 SizedBox(width: 80, child: Text('Harga', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppTheme.muted))),
-                                SizedBox(width: 8),
+                                const SizedBox(width: 8),
                                 SizedBox(width: 90, child: Text('Subtotal', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppTheme.muted))),
                               ]),
                             ),
@@ -133,13 +133,13 @@ class ReceiptPage extends StatelessWidget {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(flex: 5, child: Text(it.nama, style: const TextStyle(fontSize: 12.5, color: AppTheme.ink, height: 1.3))),
+                                    Expanded(flex: 5, child: Text(it.nama, style: TextStyle(fontSize: 12.5, color: AppTheme.ink, height: 1.3))),
                                     const SizedBox(width: 8),
                                     SizedBox(width: 32, child: Text('x${it.qty}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
                                     const SizedBox(width: 8),
-                                    SizedBox(width: 80, child: Text(rupiah(it.harga), textAlign: TextAlign.right, style: const TextStyle(fontSize: 12.5, color: AppTheme.muted))),
+                                    SizedBox(width: 80, child: Text(rupiah(it.harga), textAlign: TextAlign.right, style: TextStyle(fontSize: 12.5, color: AppTheme.muted))),
                                     const SizedBox(width: 8),
-                                    SizedBox(width: 90, child: Text(rupiah(it.subtotal), textAlign: TextAlign.right, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.ink))),
+                                    SizedBox(width: 90, child: Text(rupiah(it.subtotal), textAlign: TextAlign.right, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.ink))),
                                   ],
                                 ),
                               ),
@@ -148,7 +148,7 @@ class ReceiptPage extends StatelessWidget {
                             const SizedBox(height: 12),
                             Container(
                               padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: AppTheme.line)),
+                              decoration: BoxDecoration(color: AppTheme.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppTheme.line)),
                               child: Row(children: [
                                 const Text('TOTAL', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 0.4)),
                                 const Spacer(),
@@ -157,11 +157,11 @@ class ReceiptPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 10),
                             Row(children: [
-                              const Text('Status:', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                              Text('Status:', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
                               const SizedBox(width: 8),
                               badgeStatus(statusLabel(pesanan.status)),
                               const Spacer(),
-                              Text(_fmtFull(pesanan.waktu), style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+                              Text(_fmtFull(pesanan.waktu), style: TextStyle(fontSize: 11, color: AppTheme.muted)),
                             ]),
                           ],
                         ),
@@ -183,28 +183,28 @@ class ReceiptPage extends StatelessWidget {
                       // Footer
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppTheme.line))),
+                        decoration: BoxDecoration(border: Border(top: BorderSide(color: AppTheme.line))),
                         child: Column(children: [
-                          const Text('Terima kasih sudah memesan di Nongkrongin Univ 🙏', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: AppTheme.muted)),
+                          Text('Terima kasih sudah memesan di Nongkrongin Univ 🙏', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: AppTheme.muted)),
                           const SizedBox(height: 4),
-                          Text('Struk ini sah untuk pengambilan di kantin • ${pesanan.nomor}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: AppTheme.muted)),
+                          Text('Struk ini sah untuk pengambilan di kantin • ${pesanan.nomor}', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: AppTheme.muted)),
                         ]),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text('Tips cetak: gunakan kertas thermal 58mm/80mm atau A4. Tombol dan navigasi tidak tercetak.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppTheme.muted)),
+                Text('Tips cetak: gunakan kertas thermal 58mm/80mm atau A4. Tombol dan navigasi tidak tercetak.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppTheme.muted)),
                 const SizedBox(height: 8),
                 // Thermal preview hint
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppTheme.line)),
+                  decoration: BoxDecoration(color: AppTheme.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppTheme.line)),
                   child: Row(children: [
                     Container(width: 32, height: 32, decoration: BoxDecoration(color: AppTheme.primarySoft, borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.print_rounded, color: AppTheme.primary, size: 18)),
                     const SizedBox(width: 10),
-                    const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Siap untuk thermal printer', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Siap untuk thermal printer', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                       Text('Lebar konten 58–80mm otomatis menyesuaikan. Di Chrome: Cetak → pilih printer thermal.', style: TextStyle(fontSize: 11, color: AppTheme.muted)),
                     ])),
                   ]),
@@ -219,8 +219,8 @@ class ReceiptPage extends StatelessWidget {
 
   Widget _row(String label, String value, {bool bold = false}) {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(width: 130, child: Text(label, style: const TextStyle(fontSize: 11.5, color: AppTheme.muted, fontWeight: FontWeight.w600))),
-      const Text(':  ', style: TextStyle(fontSize: 11.5, color: AppTheme.muted)),
+      SizedBox(width: 130, child: Text(label, style: TextStyle(fontSize: 11.5, color: AppTheme.muted, fontWeight: FontWeight.w600))),
+      Text(':  ', style: TextStyle(fontSize: 11.5, color: AppTheme.muted)),
       Expanded(child: Text(value, style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: AppTheme.ink))),
     ]);
   }
@@ -236,12 +236,12 @@ class ReceiptPage extends StatelessWidget {
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Struk ${pesanan.nomor} siap dicetak.', style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
-          const Text('• Di Chrome/Edge: tekan Ctrl+P → pilih printer thermal 58/80mm atau Save as PDF → cetak.\n• Tombol, AppBar, dan sidebar tidak akan tercetak (layout @media print).\n• Kertas thermal: potong sesuai garis struk.\n• Pembayaran tunai di kantin.', style: TextStyle(fontSize: 12.5, color: AppTheme.muted, height: 1.4)),
+          Text('• Di Chrome/Edge: tekan Ctrl+P → pilih printer thermal 58/80mm atau Save as PDF → cetak.\n• Tombol, AppBar, dan sidebar tidak akan tercetak (layout @media print).\n• Kertas thermal: potong sesuai garis struk.\n• Pembayaran tunai di kantin.', style: TextStyle(fontSize: 12.5, color: AppTheme.muted, height: 1.4)),
           const SizedBox(height: 12),
           Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: AppTheme.primarySoft, borderRadius: BorderRadius.circular(10)), child: Row(children: [
             const Icon(Icons.lightbulb_rounded, size: 16, color: AppTheme.primary),
             const SizedBox(width: 8),
-            Expanded(child: Text('Laravel: endpoint GET /api/orders/${pesanan.id}/receipt → JSON sama. Cetak via window.print() di Flutter web.', style: const TextStyle(fontSize: 11, color: AppTheme.ink))),
+            Expanded(child: Text('Laravel: endpoint GET /api/orders/${pesanan.id}/receipt → JSON sama. Cetak via window.print() di Flutter web.', style: TextStyle(fontSize: 11, color: AppTheme.ink))),
           ])),
         ]),
         actions: [

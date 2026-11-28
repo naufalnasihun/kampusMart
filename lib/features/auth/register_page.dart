@@ -120,7 +120,7 @@ class _RegisterPageState extends State<RegisterPage> {
                             Row(children: [
                               Container(width: 44, height: 44, decoration: BoxDecoration(color: AppTheme.primary, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.person_add_alt_1_rounded, color: Colors.white, size: 22)),
                               const SizedBox(width: 12),
-                              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Buat Akun Baru', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppTheme.ink)), Text('Civitas UNHASY — isi NIM & kelas', style: TextStyle(color: AppTheme.muted, fontSize: 12))])),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Buat Akun Baru', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppTheme.ink)), Text('Civitas UNHASY — isi NIM & kelas', style: TextStyle(color: AppTheme.muted, fontSize: 12))])),
                             ]),
                             const SizedBox(height: 18),
                             if (errorText != null) ...[
@@ -152,7 +152,7 @@ class _RegisterPageState extends State<RegisterPage> {
                             const SizedBox(height: 16),
                             SizedBox(height: 48, child: FilledButton(onPressed: loading?null:submit, child: loading? const SizedBox(width:20,height:20, child:CircularProgressIndicator(color:Colors.white, strokeWidth:2.4)): const Text('Daftar'))),
                             const SizedBox(height: 10),
-                            const Text('Data disimpan di MySQL backend. Setelah daftar, login otomatis.', textAlign: TextAlign.center, style: TextStyle(fontSize:11, color: AppTheme.muted)),
+                            Text('Data disimpan di MySQL backend. Setelah daftar, login otomatis.', textAlign: TextAlign.center, style: TextStyle(fontSize:11, color: AppTheme.muted)),
                           ],
                         ),
                       ),

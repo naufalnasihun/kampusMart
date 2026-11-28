@@ -105,7 +105,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                         Row(children: [
                           Container(width: 44, height: 44, decoration: BoxDecoration(color: AppTheme.primary, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.mail_outline_rounded, color: Colors.white, size: 22)),
                           const SizedBox(width: 12),
-                          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Reset Password', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppTheme.ink)), Text('Masukkan email untuk menerima code', style: TextStyle(color: AppTheme.muted, fontSize: 12))])),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Reset Password', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppTheme.ink)), Text('Masukkan email untuk menerima code', style: TextStyle(color: AppTheme.muted, fontSize: 12))])),
                         ]),
                         const SizedBox(height: 18),
                         if (errorText != null) ...[
@@ -123,7 +123,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                         Row(children: [
                           Container(width: 44, height: 44, decoration: BoxDecoration(color: AppTheme.success, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 22)),
                           const SizedBox(width: 12),
-                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Verifikasi Code', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppTheme.ink)), Text('Code dikirim ke ${emailC.text}${ApiConfig.useMock ? ' • kode demo: 123456' : ''}', style: const TextStyle(color: AppTheme.muted, fontSize: 12))])),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Verifikasi Code', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppTheme.ink)), Text('Code dikirim ke ${emailC.text}${ApiConfig.useMock ? ' • kode demo: 123456' : ''}', style: TextStyle(color: AppTheme.muted, fontSize: 12))])),
                         ]),
                         const SizedBox(height: 18),
                         if (errorText != null) ...[
@@ -167,9 +167,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                             children: [
                               Container(width: 64, height: 64, decoration: BoxDecoration(color: AppTheme.success, borderRadius: BorderRadius.circular(20)), child: const Icon(Icons.check_rounded, color: Colors.white, size: 40)),
                               const SizedBox(height: 16),
-                              const Text('Password berhasil direset', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.ink)),
+                              Text('Password berhasil direset', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.ink)),
                               const SizedBox(height: 6),
-                              const Text('Silakan login dengan password baru.', style: TextStyle(fontSize: 13, color: AppTheme.muted)),
+                              Text('Silakan login dengan password baru.', style: TextStyle(fontSize: 13, color: AppTheme.muted)),
                               const SizedBox(height: 20),
                               SizedBox(height: 48, child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Kembali ke Login'))),
                             ],

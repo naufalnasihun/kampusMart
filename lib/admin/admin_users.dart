@@ -47,7 +47,7 @@ class _AdminUsersState extends State<AdminUsers> {
               ],
             ),
             const SizedBox(height: 4),
-            const Text('Kelola akun Admin, Kasir, dan Customer. Pencarian, filter role, pagination, hapus dengan konfirmasi.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+            Text('Kelola akun Admin, Kasir, dan Customer. Pencarian, filter role, pagination, hapus dengan konfirmasi.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
             const SizedBox(height: 14),
             Card(
               child: Padding(
@@ -88,7 +88,7 @@ class _AdminUsersState extends State<AdminUsers> {
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
-                          headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+                          headingRowColor: WidgetStateProperty.all(AppTheme.bg),
                           columns: const [
                             DataColumn(label: Text('Nama', style: TextStyle(fontWeight: FontWeight.w800))),
                             DataColumn(label: Text('Email')),
@@ -103,7 +103,7 @@ class _AdminUsersState extends State<AdminUsers> {
                                 const SizedBox(width: 8),
                                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                   Text(u.nama, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                                  if (u.kelas != null) Text(u.kelas!, style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+                                  if (u.kelas != null) Text(u.kelas!, style: TextStyle(fontSize: 11, color: AppTheme.muted)),
                                 ]),
                               ])),
                               DataCell(Text(u.email, style: const TextStyle(fontSize: 12))),
@@ -132,7 +132,7 @@ class _AdminUsersState extends State<AdminUsers> {
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          Text('Halaman ${page + 1} / $totalPages • ${list.length} data', style: const TextStyle(fontSize: 12, color: AppTheme.muted)),
+                          Text('Halaman ${page + 1} / $totalPages • ${list.length} data', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
                           const Spacer(),
                           IconButton(onPressed: page > 0 ? () => setState(() => page--) : null, icon: const Icon(Icons.chevron_left_rounded)),
                           IconButton(onPressed: page < totalPages - 1 ? () => setState(() => page++) : null, icon: const Icon(Icons.chevron_right_rounded)),
@@ -153,7 +153,7 @@ class _AdminUsersState extends State<AdminUsers> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -241,7 +241,7 @@ class _UserFormState extends State<_UserForm> {
             const SizedBox(height: 16),
             Text(widget.existing == null ? 'Tambah Pengguna' : 'Edit Pengguna', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
             const SizedBox(height: 4),
-            const Text('Validasi sisi klien + cek duplikat email. Identitas dinamis per role.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+            Text('Validasi sisi klien + cek duplikat email. Identitas dinamis per role.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
             const SizedBox(height: 16),
             DropdownButtonFormField<UserRole>(
               initialValue: role,

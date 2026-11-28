@@ -28,7 +28,7 @@ class _CartPageState extends State<CartPage> {
       children: [
         const Text('Keranjang', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text('Periksa kembali pesanan Anda sebelum melanjutkan pembayaran.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+        Text('Periksa kembali pesanan Anda sebelum melanjutkan pembayaran.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
         const SizedBox(height: 12),
         ListView.builder(
           shrinkWrap: true,
@@ -78,7 +78,7 @@ class _CartPageState extends State<CartPage> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppTheme.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppTheme.line),
           ),
@@ -88,7 +88,7 @@ class _CartPageState extends State<CartPage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Total', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+                  Text('Total', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
                   Text(
                     rupiah(cart.fold(0, (s, c) => s + c.menu.harga * c.qty)),
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),

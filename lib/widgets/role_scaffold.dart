@@ -79,7 +79,7 @@ class _RoleScaffoldState extends State<RoleScaffold> {
       selectedIndex: nav,
       onDestinationSelected: (i) => setState(() => nav = i),
       extended: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.surface,
       destinations: List.generate(titles.length, (i) => NavigationRailDestination(
         icon: Icon(icons[i]),
         label: Text(titles[i]),
@@ -138,7 +138,7 @@ class _RoleScaffoldState extends State<RoleScaffold> {
         children: [
           if (isWide)
             Container(
-              decoration: const BoxDecoration(color: Colors.white, border: Border(right: BorderSide(color: AppTheme.line))),
+              decoration: BoxDecoration(color: AppTheme.surface, border: Border(right: BorderSide(color: AppTheme.line))),
               child: Column(children: [
                 Expanded(child: rail),
                 const Divider(height: 1),
@@ -209,8 +209,8 @@ class _AppHeader extends StatelessWidget implements PreferredSizeWidget {
       child: Container(
         height: 64,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppTheme.surface,
           border: Border(bottom: BorderSide(color: AppTheme.line, width: 0.5)),
         ),
         child: Row(
@@ -246,7 +246,7 @@ class _AppHeader extends StatelessWidget implements PreferredSizeWidget {
                     'Nongkrongin Univ • $role',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppTheme.muted),
+                    style: TextStyle(fontSize: 11, color: AppTheme.muted),
                   ),
                 ],
               ),

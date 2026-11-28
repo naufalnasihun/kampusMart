@@ -3,6 +3,7 @@ import '../widgets/app_theme.dart';
 import '../app_store.dart';
 import '../services/auth_service.dart';
 import '../login_page.dart';
+import '../core/theme_controller.dart';
 
 /// Halaman akun khusus customer.
 class CustomerAccount extends StatefulWidget {
@@ -58,10 +59,17 @@ class _CustomerAccountState extends State<CustomerAccount> {
       context: context,
       builder: (_) => Column(
         mainAxisSize: MainAxisSize.min,
-        children: const [
-          ListTile(title: Text('Pengaturan', style: TextStyle(fontWeight: FontWeight.w800))),
-          SwitchListTile(title: Text('Mode Gelap'), value: false, onChanged: null),
-          SwitchListTile(title: Text('Notifikasi Push'), value: true, onChanged: null),
+        children: [
+          const ListTile(title: Text('Pengaturan', style: TextStyle(fontWeight: FontWeight.w800))),
+          ValueListenableBuilder<bool>(
+            valueListenable: ThemeController.instance,
+            builder: (context, dark, _) => SwitchListTile(
+              title: const Text('Mode Gelap'),
+              value: dark,
+              onChanged: (v) => ThemeController.instance.toggle(v),
+            ),
+          ),
+          const SwitchListTile(title: Text('Notifikasi Push'), value: true, onChanged: null),
         ],
       ),
     );
@@ -82,7 +90,7 @@ class _CustomerAccountState extends State<CustomerAccount> {
     return ListTile(
       leading: Icon(icon, color: AppTheme.primary),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+      trailing: Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
       onTap: onTap,
     );
   }
@@ -95,7 +103,7 @@ class _CustomerAccountState extends State<CustomerAccount> {
       children: [
         const Text('Akun Saya', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text('Kelola profil dan preferensi akunmu.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+        Text('Kelola profil dan preferensi akunmu.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
         const SizedBox(height: 16),
         Card(
           child: Padding(
@@ -116,9 +124,9 @@ class _CustomerAccountState extends State<CustomerAccount> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(user?.nama ?? 'Mahasiswa', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                      Text(user?.email ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
+                      Text(user?.email ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.muted, fontSize: 13)),
                       if (user != null)
-                        Text('${user.identitas}${user.kelas != null ? ' • ${user.kelas}' : ''}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                        Text('${user.identitas}${user.kelas != null ? ' • ${user.kelas}' : ''}', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
                     ],
                   ),
                 ),

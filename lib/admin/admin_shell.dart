@@ -94,8 +94,8 @@ class _AdminShellState extends State<AdminShell> {
           ),
 
           // UTAMA
-          const Padding(
-            padding: EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Text(
               'UTAMA',
               style: TextStyle(
@@ -132,8 +132,8 @@ class _AdminShellState extends State<AdminShell> {
           const Divider(),
 
           // PENGELOLAAN
-          const Padding(
-            padding: EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Text(
               'PENGELOLAAN',
               style: TextStyle(
@@ -167,8 +167,8 @@ class _AdminShellState extends State<AdminShell> {
           const Divider(),
 
           // LAPORAN
-          const Padding(
-            padding: EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Text(
               'LAPORAN',
               style: TextStyle(
@@ -192,8 +192,8 @@ class _AdminShellState extends State<AdminShell> {
           const Divider(),
 
           // SISTEM
-          const Padding(
-            padding: EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Text(
               'SISTEM',
               style: TextStyle(
@@ -268,8 +268,8 @@ class _AdminShellState extends State<AdminShell> {
       child: Container(
         height: 64,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppTheme.surface,
           border: Border(bottom: BorderSide(color: AppTheme.line, width: 0.5)),
         ),
         child: Row(
@@ -300,7 +300,7 @@ class _AdminShellState extends State<AdminShell> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
                   ),
-                  const Text(
+                  Text(
                     'Nongkrongin Univ • Admin',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

@@ -23,7 +23,7 @@ class _AdminChatState extends State<AdminChat> {
       children: [
         const Text('Chat', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Pantau dan balas percakapan antara pembeli dan kasir pada setiap pesanan.',
           style: TextStyle(fontSize: 12, color: AppTheme.muted),
         ),
@@ -59,7 +59,7 @@ class _AdminChatState extends State<AdminChat> {
                     p.nomor,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: AppTheme.ink),
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: AppTheme.ink),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -75,7 +75,7 @@ class _AdminChatState extends State<AdminChat> {
               ],
             ),
             const SizedBox(height: 4),
-            Text(p.customerNama, style: const TextStyle(fontSize: 12.5, color: AppTheme.muted)),
+            Text(p.customerNama, style: TextStyle(fontSize: 12.5, color: AppTheme.muted)),
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -86,7 +86,7 @@ class _AdminChatState extends State<AdminChat> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.chat_bubble_outline_rounded, size: 16, color: AppTheme.muted),
+                  Icon(Icons.chat_bubble_outline_rounded, size: 16, color: AppTheme.muted),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

@@ -37,11 +37,11 @@ class NongkronginAppBar extends StatelessWidget implements PreferredSizeWidget {
               onPressed: () => Navigator.pop(context),
             )
           : null,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 1,
-      shape: const Border(bottom: BorderSide(color: AppTheme.line, width: 0.5)),
+      shape: Border(bottom: BorderSide(color: AppTheme.line, width: 0.5)),
       titleSpacing: 0,
       title: Row(
         children: [
@@ -69,13 +69,13 @@ class NongkronginAppBar extends StatelessWidget implements PreferredSizeWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: AppTheme.ink),
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: AppTheme.ink),
                 ),
                 Text(
                   'Nongkrongin Univ • $role',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: AppTheme.muted),
+                  style: TextStyle(fontSize: 11, color: AppTheme.muted),
                 ),
               ],
             ),

@@ -39,7 +39,7 @@ class AdminBantuan extends StatelessWidget {
       children: [
         const Text('Bantuan', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Pertanyaan yang sering diajukan seputar penggunaan aplikasi.',
           style: TextStyle(fontSize: 12, color: AppTheme.muted),
         ),
@@ -61,7 +61,7 @@ class AdminBantuan extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Kontak & Dukungan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppTheme.ink)),
+                Text('Kontak & Dukungan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppTheme.ink)),
                 const SizedBox(height: 12),
                 const _ContactRow(icon: Icons.email_rounded, label: 'Email Admin', value: 'admin@unhasy.ac.id'),
                 const SizedBox(height: 12),
@@ -82,11 +82,11 @@ class AdminBantuan extends StatelessWidget {
         decoration: BoxDecoration(color: AppTheme.primarySoft, borderRadius: BorderRadius.circular(10)),
         child: Icon(item.$1, color: AppTheme.primary, size: 18),
       ),
-      title: Text(item.$2, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: AppTheme.ink)),
+      title: Text(item.$2, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: AppTheme.ink)),
       childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(item.$3, style: const TextStyle(fontSize: 13, color: AppTheme.muted, height: 1.5)),
+        Text(item.$3, style: TextStyle(fontSize: 13, color: AppTheme.muted, height: 1.5)),
       ],
     );
   }
@@ -114,9 +114,9 @@ class _ContactRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+              Text(label, style: TextStyle(fontSize: 11, color: AppTheme.muted)),
               const SizedBox(height: 2),
-              Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.ink)),
+              Text(value, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.ink)),
             ],
           ),
         ),

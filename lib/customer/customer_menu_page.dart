@@ -55,7 +55,7 @@ class _CustomerMenuPageState extends State<CustomerMenuPage> {
       children: [
         const Text('Menu Kantin', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text('Pilih menu favoritmu lalu tambahkan ke keranjang.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+        Text('Pilih menu favoritmu lalu tambahkan ke keranjang.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
         const SizedBox(height: 12),
         TextField(
           onChanged: (v) => setState(() => _q = v),

@@ -47,7 +47,7 @@ class _AdminMenusState extends State<AdminMenus> {
           isAdmin
               ? 'Kelola menu kantin: tambah, edit, stok, dan status ketersediaan.'
               : 'Lihat menu kantin — tambahkan ke keranjang untuk pemesanan.',
-          style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+          style: TextStyle(fontSize: 12, color: AppTheme.muted),
         ),
         const SizedBox(height: 12),
         Row(
@@ -99,7 +99,7 @@ class _AdminMenusState extends State<AdminMenus> {
             child: CachedNetworkImage(
               imageUrl: m.fotoUrl ?? '',
               fit: BoxFit.cover,
-              errorWidget: (_, _, _) => Container(color: AppTheme.bg, child: const Icon(Icons.restaurant, color: AppTheme.muted)),
+              errorWidget: (_, _, _) => Container(color: AppTheme.bg, child: Icon(Icons.restaurant, color: AppTheme.muted)),
             ),
           ),
           Padding(
@@ -158,7 +158,7 @@ class _AdminMenusState extends State<AdminMenus> {
     showModalBottomSheet(
       context: c,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => Padding(padding: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom), child: _MenuForm(existing: existing, onSaved: () => setState(() {}))),
     );

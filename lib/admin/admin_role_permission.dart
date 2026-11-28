@@ -27,7 +27,7 @@ class AdminRolePermission extends StatelessWidget {
       children: [
         const Text('Role & Permission', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Matriks hak akses tiap peran terhadap fitur aplikasi (hanya baca).',
           style: TextStyle(fontSize: 12, color: AppTheme.muted),
         ),
@@ -62,10 +62,10 @@ class AdminRolePermission extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         children: [
-          const SizedBox(
+          SizedBox(
             width: _nameW,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text('Hak Akses', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppTheme.ink)),
             ),
           ),
@@ -85,7 +85,7 @@ class AdminRolePermission extends StatelessWidget {
             width: _nameW,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(perm.$1, style: const TextStyle(fontSize: 13, color: AppTheme.ink)),
+              child: Text(perm.$1, style: TextStyle(fontSize: 13, color: AppTheme.ink)),
             ),
           ),
           for (final r in _roles)
@@ -94,7 +94,7 @@ class AdminRolePermission extends StatelessWidget {
               child: Center(
                 child: perm.$2.contains(r)
                     ? const Icon(Icons.check_circle_rounded, color: AppTheme.success, size: 20)
-                    : const Icon(Icons.cancel_outlined, color: AppTheme.muted, size: 20),
+                    : Icon(Icons.cancel_outlined, color: AppTheme.muted, size: 20),
               ),
             ),
         ],
@@ -108,14 +108,14 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       children: [
-        Icon(Icons.check_circle_rounded, color: AppTheme.success, size: 16),
-        SizedBox(width: 6),
+        const Icon(Icons.check_circle_rounded, color: AppTheme.success, size: 16),
+        const SizedBox(width: 6),
         Text('Diizinkan', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
-        SizedBox(width: 16),
+        const SizedBox(width: 16),
         Icon(Icons.cancel_outlined, color: AppTheme.muted, size: 16),
-        SizedBox(width: 6),
+        const SizedBox(width: 6),
         Text('Tidak diizinkan', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
       ],
     );

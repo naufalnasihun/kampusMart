@@ -77,7 +77,7 @@ class OrderDetailPage extends StatelessWidget {
                       children: [
                         const Row(children: [Icon(Icons.person_rounded, size: 18, color: AppTheme.primary), SizedBox(width: 8), Text('Identitas Mahasiswa', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))]),
                         const SizedBox(height: 4),
-                        const Text('Dari tabel customers (user_id → users). Tidak minta isi ulang jika sudah ada.', style: TextStyle(fontSize: 11, color: AppTheme.muted)),
+                        Text('Dari tabel customers (user_id → users). Tidak minta isi ulang jika sudah ada.', style: TextStyle(fontSize: 11, color: AppTheme.muted)),
                         const Divider(height: 16),
                         _kv('Nama Lengkap', p.customerNama),
                         const SizedBox(height: 8),
@@ -103,14 +103,14 @@ class OrderDetailPage extends StatelessWidget {
                         const SizedBox(height: 10),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(8), border: Border.all(color: AppTheme.line)),
-                          child: Row(children: const [
+                          decoration: BoxDecoration(color: AppTheme.bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppTheme.line)),
+                          child: Row(children: [
                             Expanded(flex: 5, child: Text('Menu', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppTheme.muted))),
-                            SizedBox(width: 8),
+                            const SizedBox(width: 8),
                             SizedBox(width: 36, child: Text('Jml', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppTheme.muted))),
-                            SizedBox(width: 8),
+                            const SizedBox(width: 8),
                             SizedBox(width: 80, child: Text('Harga', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppTheme.muted))),
-                            SizedBox(width: 8),
+                            const SizedBox(width: 8),
                             SizedBox(width: 90, child: Text('Subtotal', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppTheme.muted))),
                           ]),
                         ),
@@ -123,7 +123,7 @@ class OrderDetailPage extends StatelessWidget {
                               const SizedBox(width: 8),
                               SizedBox(width: 36, child: Text('x${it.qty}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13))),
                               const SizedBox(width: 8),
-                              SizedBox(width: 80, child: Text(rupiah(it.harga), textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, color: AppTheme.muted))),
+                              SizedBox(width: 80, child: Text(rupiah(it.harga), textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: AppTheme.muted))),
                               const SizedBox(width: 8),
                               SizedBox(width: 90, child: Text(rupiah(it.subtotal), textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800))),
                             ]),
@@ -133,11 +133,11 @@ class OrderDetailPage extends StatelessWidget {
                         const SizedBox(height: 12),
                         Container(
                           padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: AppTheme.line)),
+                          decoration: BoxDecoration(color: AppTheme.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppTheme.line)),
                           child: Row(children: [const Text('TOTAL', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.4)), const Spacer(), Text(rupiah(p.total), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppTheme.primary))]),
                         ),
                         const SizedBox(height: 8),
-                        Row(children: [const Text('Status', style: TextStyle(fontSize: 12, color: AppTheme.muted)), const SizedBox(width: 8), badgeStatus(statusLabel(p.status))]),
+                        Row(children: [Text('Status', style: TextStyle(fontSize: 12, color: AppTheme.muted)), const SizedBox(width: 8), badgeStatus(statusLabel(p.status))]),
                       ],
                     ),
                   ),
@@ -167,9 +167,9 @@ class OrderDetailPage extends StatelessWidget {
   }
 
   Widget _kv(String k, String v) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 140, child: Text(k, style: const TextStyle(fontSize: 12, color: AppTheme.muted, fontWeight: FontWeight.w600))),
-        const Text(':  ', style: TextStyle(color: AppTheme.muted)),
-        Expanded(child: Text(v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink))),
+        SizedBox(width: 140, child: Text(k, style: TextStyle(fontSize: 12, color: AppTheme.muted, fontWeight: FontWeight.w600))),
+        Text(':  ', style: TextStyle(color: AppTheme.muted)),
+        Expanded(child: Text(v, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink))),
       ]);
 }
 

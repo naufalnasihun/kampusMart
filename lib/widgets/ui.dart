@@ -34,7 +34,7 @@ Future<bool> confirmDelete(BuildContext c, {required String title, required Stri
     builder: (_) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-      content: Text(body, style: const TextStyle(color: AppTheme.muted, fontSize: 13.5)),
+      content: Text(body, style: TextStyle(color: AppTheme.muted, fontSize: 13.5)),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
         FilledButton(
@@ -77,9 +77,9 @@ Widget emptyState({required IconData icon, required String title, required Strin
               child: Icon(icon, size: 28, color: AppTheme.primary),
             ),
             const SizedBox(height: 14),
-            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppTheme.ink)),
+            Text(title, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppTheme.ink)),
             const SizedBox(height: 6),
-            Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.muted, fontSize: 13, height: 1.4)),
+            Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 13, height: 1.4)),
             if (action != null) ...[const SizedBox(height: 16), action],
           ],
         ),
@@ -114,7 +114,7 @@ Widget loadingCenter({String? label}) {
   return Center(
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.6)),
-      if (label != null) ...[const SizedBox(height: 10), Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 13))],
+      if (label != null) ...[const SizedBox(height: 10), Text(label, style: TextStyle(color: AppTheme.muted, fontSize: 13))],
     ]),
   );
 }

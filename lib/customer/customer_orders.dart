@@ -38,7 +38,7 @@ class _CustomerOrdersState extends State<CustomerOrders> {
       children: [
         const Text('Riwayat Pesanan', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text('Semua pesanan yang pernah kamu buat di kantin.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+        Text('Semua pesanan yang pernah kamu buat di kantin.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
@@ -91,7 +91,7 @@ class _CustomerOrdersState extends State<CustomerOrders> {
                           badgeStatus(statusLabel(p.status)),
                         ],
                       ),
-                      Text(_fmt(p.waktu), style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+                      Text(_fmt(p.waktu), style: TextStyle(fontSize: 11, color: AppTheme.muted)),
                     ],
                   ),
                 ),
@@ -111,7 +111,7 @@ class _CustomerOrdersState extends State<CustomerOrders> {
                       child: Row(
                         children: [
                           Expanded(child: Text(it.nama, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                          Text('x${it.qty}', style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+                          Text('x${it.qty}', style: TextStyle(fontSize: 11, color: AppTheme.muted)),
                           const SizedBox(width: 10),
                           Text(rupiah(it.subtotal), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                         ],

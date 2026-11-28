@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
+import '../core/theme_controller.dart';
 
 class AdminPengaturan extends StatefulWidget {
   const AdminPengaturan({super.key});
@@ -38,7 +39,7 @@ class _AdminPengaturanState extends State<AdminPengaturan> {
       children: [
         const Text('Pengaturan', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Konfigurasi informasi dan operasional kantin.',
           style: TextStyle(fontSize: 12, color: AppTheme.muted),
         ),
@@ -49,7 +50,7 @@ class _AdminPengaturanState extends State<AdminPengaturan> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Informasi Kantin', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppTheme.ink)),
+                Text('Informasi Kantin', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppTheme.ink)),
                 const SizedBox(height: 14),
                 _field('Nama Kantin', _namaKantin, Icons.storefront_rounded),
                 const SizedBox(height: 12),
@@ -78,14 +79,24 @@ class _AdminPengaturanState extends State<AdminPengaturan> {
                   value: _terimaOnline,
                   onChanged: (v) => setState(() => _terimaOnline = v),
                   title: const Text('Terima Pesanan Online', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                  subtitle: const Text('Izinkan pembeli membuat pesanan melalui aplikasi.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                  subtitle: Text('Izinkan pembeli membuat pesanan melalui aplikasi.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
                   value: _tampilMenuHabis,
                   onChanged: (v) => setState(() => _tampilMenuHabis = v),
                   title: const Text('Tampilkan Menu Habis', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                  subtitle: const Text('Tampilkan menu yang stoknya habis pada daftar pembeli.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                  subtitle: Text('Tampilkan menu yang stoknya habis pada daftar pembeli.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                ),
+                const Divider(height: 1),
+                ValueListenableBuilder<bool>(
+                  valueListenable: ThemeController.instance,
+                  builder: (context, dark, _) => SwitchListTile(
+                    value: dark,
+                    onChanged: (v) => ThemeController.instance.toggle(v),
+                    title: const Text('Mode Gelap', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                    subtitle: Text('Aktifkan tampilan gelap pada seluruh aplikasi.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                  ),
                 ),
               ],
             ),
