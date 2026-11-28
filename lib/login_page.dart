@@ -83,8 +83,6 @@ class _LoginPageState extends State<LoginPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               brandRow(),
               const SizedBox(height: 16),
-              Center(child: Image.asset('assets/logo_unhasy.png', height: 80, width: 80)),
-              const SizedBox(height: 16),
               Text('Masuk Akun', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppTheme.ink, letterSpacing: -0.4)),
               const SizedBox(height: 6),
               Text('Pesan makanan kantin lebih cepat. Ambil langsung di kantin — tanpa antri panjang.', style: TextStyle(color: AppTheme.muted, fontSize: 12.5, height: 1.55)),
@@ -138,22 +136,26 @@ class _LoginPageState extends State<LoginPage> {
       );
     }
 
+    Widget pill(IconData icon, String label) {
+      return Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white.withValues(alpha:0.16), borderRadius: BorderRadius.circular(999), border: Border.all(color: Colors.white.withValues(alpha:0.18))), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 13, color: Colors.white), const SizedBox(width: 6), Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 11))]));
+    }
+
     Widget heroCard() {
       return Container(
         decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1E40AF), Color(0xFF1D4ED8), Color(0xFF3B82F6)]), borderRadius: BorderRadius.circular(20)),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: AspectRatio(
-              aspectRatio: 1.6,
-              child: Image.network('https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=900&q=80&auto=format&fit=crop', fit: BoxFit.cover, errorBuilder: (_, _, _)=> Container(color: Colors.white.withValues(alpha:0.18), child: const Icon(Icons.fastfood_rounded, color: Colors.white, size:44))),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Center(child: Image.asset('assets/logo_unhasy.png', height: 80, width: 80, fit: BoxFit.contain)),
-          const SizedBox(height: 12),
-          Center(child: Container(padding: const EdgeInsets.symmetric(horizontal:10, vertical:6), decoration: BoxDecoration(color: Colors.white.withValues(alpha:0.16), borderRadius: BorderRadius.circular(999), border: Border.all(color: Colors.white.withValues(alpha:0.18))), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.verified_rounded, size:13, color: Colors.white), SizedBox(width:6), Text('Universitas Hasyim Asy\'ari', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize:11)) ]))),
+          Container(width: 56, height: 56, decoration: BoxDecoration(color: Colors.white.withValues(alpha:0.18), borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.restaurant_rounded, color: Colors.white, size: 30)),
+          const SizedBox(height: 22),
+          const Text('Nongkrongin Univ', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+          const SizedBox(height: 8),
+          Text('Kantin kampus yang lebih cepat: pesan dari mana saja, ambil langsung di kantin.', style: TextStyle(color: Colors.white.withValues(alpha:0.9), fontSize: 13.5, height: 1.6)),
+          const SizedBox(height: 24),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            pill(Icons.flash_on_rounded, 'Tanpa antri'),
+            pill(Icons.schedule_rounded, 'Estimasi siap'),
+            pill(Icons.receipt_long_rounded, 'Riwayat pesanan'),
+          ]),
         ]),
       );
     }

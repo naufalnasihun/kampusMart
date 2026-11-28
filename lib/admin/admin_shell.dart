@@ -29,6 +29,7 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   int _idx = 0; // 0 Dashboard, 1 Pesanan, 2 Menu, 3 Pengguna, 4 Akun
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   // Main navigation titles
   final List<String> _titles = ['Dashboard', 'Pesanan', 'Menu', 'Pengguna', 'Akun'];
@@ -276,7 +277,7 @@ class _AdminShellState extends State<AdminShell> {
           children: [
             IconButton(
               icon: const Icon(Icons.menu, size: 24),
-              onPressed: () => Scaffold.of(context).openDrawer(),
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             ),
             Container(
@@ -347,6 +348,7 @@ class _AdminShellState extends State<AdminShell> {
     }
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppTheme.bg,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(64),

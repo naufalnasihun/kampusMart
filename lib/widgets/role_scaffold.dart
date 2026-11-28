@@ -43,6 +43,7 @@ class RoleScaffold extends StatefulWidget {
 
 class _RoleScaffoldState extends State<RoleScaffold> {
   late int nav = widget.initialIndex;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   int get unreadAll {
     // placeholder — shell bisa override melalui headerActions
@@ -87,6 +88,7 @@ class _RoleScaffoldState extends State<RoleScaffold> {
     );
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppTheme.bg,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(64),
@@ -96,7 +98,7 @@ class _RoleScaffoldState extends State<RoleScaffold> {
           roleIcon: widget.roleIcon,
           actions: widget.headerActions?.call(context, nav, 0) ?? [],
           showMenuButton: true,
-          onMenu: () => Scaffold.of(context).openDrawer(),
+          onMenu: () => _scaffoldKey.currentState?.openDrawer(),
         ),
       ),
       drawer: isWide
