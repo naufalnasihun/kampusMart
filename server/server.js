@@ -1,281 +1,322 @@
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
-const mongoose = require('mongoose');
-const User = require('./models/User');
-const Menu = require('./models/Menu');
-const Order = require('./models/Order');
+const bcrypt = require('bcryptjs');
+const { initDb, getPool } = require('./db');
 
 const app = express();
-const PORT = 3000;
-const MONGODB_URI = 'mongodb://127.0.0.1:27017/nongkrongin';
+const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(cors());
 app.use(bodyParser.json());
 
-// Database Connection
-mongoose.connect(MONGODB_URI)
-    .then(() => {
-        console.log('Connected to MongoDB');
-        seedInitialData();
-    })
-    .catch(err => console.error('Could not connect to MongoDB', err));
+// --- Helper pemetaan baris MySQL -> JSON ---
+const toBool = (v) => v === 1 || v === true || v === '1';
 
-// Initial Data Seeding
-async function seedInitialData() {
-    try {
-        const userCount = await User.countDocuments();
-        if (userCount === 0) {
-            const initialUsers = [
-                { email: 'admin@unhasy.ac.id', password: 'admin123', nama: 'Admin UNHASY', nim: 'ADM001', role: 'admin' },
-                { email: 'kasir@unhasy.ac.id', password: 'kasir123', nama: 'Kasir Kantin', nim: 'KSR001', role: 'kasir' },
-                { email: '210701001', password: 'budi123', nama: 'Budi Mahasiswa', nim: '210701001', kelas: 'TI-3A', role: 'customer' },
-                { email: '210701015', password: 'sari123', nama: 'Sari Wulandari', nim: '210701015', kelas: 'SI-2B', role: 'customer' }
-            ];
-            for (let u of initialUsers) {
-                const user = new User(u);
-                await user.save();
-            }
-            console.log('Initial users seeded');
-        }
+function mapUser(r) {
+  return { id: r.id, email: r.email, nama: r.nama, nim: r.nim, role: r.role, kelas: r.kelas };
+}
 
-        const menuCount = await Menu.countDocuments();
-        if (menuCount === 0) {
-            const initialMenus = [
-                { nama: 'Ayam Geprek', kategori: 'Makanan', harga: 15000, deskripsi: 'Ayam goreng tepung dengan sambal korek', stok: 50 },
-                { nama: 'Es Teh Manis', kategori: 'Minuman', harga: 5000, deskripsi: 'Teh segar dengan gula asli', stok: 100 },
-                { nama: 'Nasi Goreng', kategori: 'Makanan', harga: 12000, deskripsi: 'Nasi goreng spesial telur', stok: 30 }
-            ];
-            await Menu.insertMany(initialMenus);
-            console.log('Initial menus seeded');
-        }
-    } catch (err) {
-        console.error('Seeding error:', err);
-    }
+function mapMenu(r) {
+  return {
+    id: r.id,
+    nama: r.nama,
+    kategori: r.kategori,
+    harga: r.harga,
+    deskripsi: r.deskripsi,
+    stok: r.stok,
+    tersedia: toBool(r.tersedia),
+    gambar: r.gambar,
+  };
+}
+
+function mapOrder(r) {
+  let items = [];
+  try {
+    items = r.items ? JSON.parse(r.items) : [];
+  } catch (_) {
+    items = [];
+  }
+  return {
+    id: r.id,
+    nomor: r.nomor,
+    userId: r.userId,
+    customerNama: r.customerNama,
+    nim: r.nim,
+    username: r.username,
+    kelas: r.kelas,
+    items,
+    totalHarga: r.totalHarga,
+    status: r.status,
+    catatan: r.catatan,
+    paymentMethod: r.paymentMethod,
+    createdAt: r.createdAt,
+  };
 }
 
 // --- Auth Endpoints ---
 
 // Register
 app.post('/api/register', async (req, res) => {
-    try {
-        const { email, password, nama, nim, kelas, role } = req.body;
-        if (!email || !password || !nama || !nim) {
-            return res.status(400).json({ message: 'Semua field wajib diisi' });
-        }
-
-        const existing = await User.findOne({ $or: [{ email }, { nim }] });
-        if (existing) {
-            return res.status(400).json({ message: 'Email atau NIM sudah terdaftar' });
-        }
-
-        const user = new User({ email, password, nama, nim, kelas, role });
-        await user.save();
-
-        res.status(201).json({ message: 'Registrasi berhasil', user: { id: user._id, email, nama, role: user.role } });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'Server error' });
+  try {
+    const { email, password, nama, nim, kelas, role } = req.body;
+    if (!email || !password || !nama || !nim) {
+      return res.status(400).json({ message: 'Semua field wajib diisi' });
     }
+
+    const pool = getPool();
+    const [existing] = await pool.query(
+      'SELECT id FROM users WHERE email = ? OR nim = ? LIMIT 1',
+      [email, nim]
+    );
+    if (existing.length > 0) {
+      return res.status(400).json({ message: 'Email atau NIM sudah terdaftar' });
+    }
+
+    const hash = await bcrypt.hash(password, 10);
+    const [result] = await pool.query(
+      'INSERT INTO users (email, password, nama, nim, kelas, role) VALUES (?, ?, ?, ?, ?, ?)',
+      [email, hash, nama, nim, kelas || null, role || 'customer']
+    );
+
+    res.status(201).json({
+      message: 'Registrasi berhasil',
+      user: { id: result.insertId, email, nama, role: role || 'customer' },
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 // Login
 app.post('/api/login', async (req, res) => {
-    try {
-        const { email, password } = req.body;
-        const user = await User.findOne({ email });
-        if (!user || !(await user.comparePassword(password))) {
-            return res.status(401).json({ message: 'Email atau password salah' });
-        }
-
-        const token = Buffer.from(`${user._id}:${Date.now()}`).toString('base64');
-        res.json({
-            token,
-            user: {
-                id: user._id,
-                nama: user.nama,
-                email: user.email,
-                nim: user.nim,
-                role: user.role,
-                kelas: user.kelas
-            }
-        });
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+  try {
+    const { email, password } = req.body;
+    const pool = getPool();
+    const [rows] = await pool.query('SELECT * FROM users WHERE email = ? LIMIT 1', [email]);
+    if (rows.length === 0) {
+      return res.status(401).json({ message: 'Email atau password salah' });
     }
+
+    const user = rows[0];
+    const cocok = await bcrypt.compare(password, user.password);
+    if (!cocok) {
+      return res.status(401).json({ message: 'Email atau password salah' });
+    }
+
+    const token = Buffer.from(`${user.id}:${Date.now()}`).toString('base64');
+    res.json({ token, user: mapUser(user) });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 // --- Password Reset (demo: kode disimpan di memori) ---
 const resetCodes = new Map(); // email -> { code, expiresAt }
 
 app.post('/api/forgot-password', async (req, res) => {
-    try {
-        const { email } = req.body;
-        if (!email) return res.status(400).json({ message: 'Email wajib diisi' });
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ message: 'Email wajib diisi' });
 
-        const user = await User.findOne({ email });
-        if (!user) return res.status(404).json({ message: 'Email tidak terdaftar' });
+    const pool = getPool();
+    const [rows] = await pool.query('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
+    if (rows.length === 0) return res.status(404).json({ message: 'Email tidak terdaftar' });
 
-        const code = String(Math.floor(100000 + Math.random() * 900000));
-        resetCodes.set(email, { code, expiresAt: Date.now() + 10 * 60 * 1000 });
-        console.log(`[RESET] Kode untuk ${email}: ${code}`);
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    resetCodes.set(email, { code, expiresAt: Date.now() + 10 * 60 * 1000 });
+    console.log(`[RESET] Kode untuk ${email}: ${code}`);
 
-        // Demo tanpa email service: kode dikembalikan agar bisa diuji.
-        res.json({ message: 'Kode reset telah dikirim', code });
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
-    }
+    // Demo tanpa email service: kode dikembalikan agar bisa diuji.
+    res.json({ message: 'Kode reset telah dikirim', code });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 app.post('/api/reset-password', async (req, res) => {
-    try {
-        const { email, code, newPassword } = req.body;
-        if (!email || !code || !newPassword) {
-            return res.status(400).json({ message: 'Data tidak lengkap' });
-        }
-
-        const entry = resetCodes.get(email);
-        if (!entry || entry.code !== code || entry.expiresAt < Date.now()) {
-            return res.status(400).json({ message: 'Kode tidak valid atau kedaluwarsa' });
-        }
-
-        const user = await User.findOne({ email });
-        if (!user) return res.status(404).json({ message: 'Email tidak terdaftar' });
-
-        user.password = newPassword; // di-hash oleh pre('save')
-        await user.save();
-        resetCodes.delete(email);
-
-        res.json({ message: 'Password berhasil direset' });
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+  try {
+    const { email, code, newPassword } = req.body;
+    if (!email || !code || !newPassword) {
+      return res.status(400).json({ message: 'Data tidak lengkap' });
     }
+
+    const entry = resetCodes.get(email);
+    if (!entry || entry.code !== code || entry.expiresAt < Date.now()) {
+      return res.status(400).json({ message: 'Kode tidak valid atau kedaluwarsa' });
+    }
+
+    const pool = getPool();
+    const [rows] = await pool.query('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
+    if (rows.length === 0) return res.status(404).json({ message: 'Email tidak terdaftar' });
+
+    const hash = await bcrypt.hash(newPassword, 10);
+    await pool.query('UPDATE users SET password = ? WHERE email = ?', [hash, email]);
+    resetCodes.delete(email);
+
+    res.json({ message: 'Password berhasil direset' });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 // --- User Endpoints (admin) ---
 app.get('/api/users', async (req, res) => {
-    try {
-        const users = await User.find().select('-password').sort({ createdAt: 1 });
-        res.json(users);
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
-    }
+  try {
+    const [rows] = await getPool().query(
+      'SELECT id, email, nama, nim, role, kelas FROM users ORDER BY id ASC'
+    );
+    res.json(rows.map(mapUser));
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 app.put('/api/users/:id', async (req, res) => {
-    try {
-        const { nama, email, nim, role, kelas, password } = req.body;
-        const user = await User.findById(req.params.id);
-        if (!user) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+  try {
+    const { nama, email, nim, role, kelas, password } = req.body;
+    const pool = getPool();
+    const [rows] = await pool.query('SELECT id FROM users WHERE id = ? LIMIT 1', [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
 
-        if (nama !== undefined) user.nama = nama;
-        if (email !== undefined) user.email = email;
-        if (nim !== undefined) user.nim = nim;
-        if (role !== undefined) user.role = role;
-        if (kelas !== undefined) user.kelas = kelas;
-        if (password) user.password = password; // di-hash oleh pre('save')
+    const fields = [];
+    const values = [];
+    if (nama !== undefined) { fields.push('nama = ?'); values.push(nama); }
+    if (email !== undefined) { fields.push('email = ?'); values.push(email); }
+    if (nim !== undefined) { fields.push('nim = ?'); values.push(nim); }
+    if (role !== undefined) { fields.push('role = ?'); values.push(role); }
+    if (kelas !== undefined) { fields.push('kelas = ?'); values.push(kelas); }
+    if (password) { fields.push('password = ?'); values.push(await bcrypt.hash(password, 10)); }
 
-        await user.save();
-        res.json({ message: 'Pengguna diperbarui' });
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+    if (fields.length > 0) {
+      values.push(req.params.id);
+      await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, values);
     }
+    res.json({ message: 'Pengguna diperbarui' });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 app.delete('/api/users/:id', async (req, res) => {
-    try {
-        await User.findByIdAndDelete(req.params.id);
-        res.json({ message: 'Pengguna dihapus' });
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
-    }
+  try {
+    await getPool().query('DELETE FROM users WHERE id = ?', [req.params.id]);
+    res.json({ message: 'Pengguna dihapus' });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 // --- Menu Endpoints ---
 app.get('/api/menus', async (req, res) => {
-    try {
-        const menus = await Menu.find().sort({ createdAt: 1 });
-        res.json(menus);
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
-    }
+  try {
+    const [rows] = await getPool().query('SELECT * FROM menus ORDER BY id ASC');
+    res.json(rows.map(mapMenu));
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 app.post('/api/menus', async (req, res) => {
-    try {
-        const { nama, kategori, harga, deskripsi, stok, tersedia, gambar } = req.body;
-        if (!nama || !kategori || harga === undefined) {
-            return res.status(400).json({ message: 'Nama, kategori, dan harga wajib diisi' });
-        }
-        const menu = new Menu({ nama, kategori, harga, deskripsi, stok, tersedia, gambar });
-        await menu.save();
-        res.status(201).json(menu);
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+  try {
+    const { nama, kategori, harga, deskripsi, stok, tersedia, gambar } = req.body;
+    if (!nama || !kategori || harga === undefined) {
+      return res.status(400).json({ message: 'Nama, kategori, dan harga wajib diisi' });
     }
+    const [result] = await getPool().query(
+      'INSERT INTO menus (nama, kategori, harga, deskripsi, stok, tersedia, gambar) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [nama, kategori, harga, deskripsi || null, stok || 0, tersedia === false ? 0 : 1, gambar || null]
+    );
+    res.status(201).json({ id: result.insertId, nama, kategori, harga, deskripsi, stok, tersedia: tersedia !== false, gambar });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 app.put('/api/menus/:id', async (req, res) => {
-    try {
-        const menu = await Menu.findByIdAndUpdate(req.params.id, req.body, { new: true });
-        if (!menu) return res.status(404).json({ message: 'Menu tidak ditemukan' });
-        res.json(menu);
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+  try {
+    const { nama, kategori, harga, deskripsi, stok, tersedia, gambar } = req.body;
+    const fields = [];
+    const values = [];
+    if (nama !== undefined) { fields.push('nama = ?'); values.push(nama); }
+    if (kategori !== undefined) { fields.push('kategori = ?'); values.push(kategori); }
+    if (harga !== undefined) { fields.push('harga = ?'); values.push(harga); }
+    if (deskripsi !== undefined) { fields.push('deskripsi = ?'); values.push(deskripsi); }
+    if (stok !== undefined) { fields.push('stok = ?'); values.push(stok); }
+    if (tersedia !== undefined) { fields.push('tersedia = ?'); values.push(tersedia ? 1 : 0); }
+    if (gambar !== undefined) { fields.push('gambar = ?'); values.push(gambar); }
+
+    if (fields.length > 0) {
+      values.push(req.params.id);
+      await getPool().query(`UPDATE menus SET ${fields.join(', ')} WHERE id = ?`, values);
     }
+    res.json({ message: 'Menu diperbarui' });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 app.delete('/api/menus/:id', async (req, res) => {
-    try {
-        await Menu.findByIdAndDelete(req.params.id);
-        res.json({ message: 'Menu dihapus' });
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
-    }
+  try {
+    await getPool().query('DELETE FROM menus WHERE id = ?', [req.params.id]);
+    res.json({ message: 'Menu dihapus' });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 // --- Order Endpoints ---
 app.post('/api/orders', async (req, res) => {
-    try {
-        const { nomor, userId, customerNama, nim, username, kelas, items, totalHarga, catatan, paymentMethod } = req.body;
-        const order = new Order({ nomor, userId, customerNama, nim, username, kelas, items, totalHarga, catatan, paymentMethod });
-        await order.save();
-        res.status(201).json(order);
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
-    }
+  try {
+    const { nomor, userId, customerNama, nim, username, kelas, items, totalHarga, catatan, paymentMethod } = req.body;
+    const [result] = await getPool().query(
+      'INSERT INTO orders (nomor, userId, customerNama, nim, username, kelas, items, totalHarga, status, catatan, paymentMethod) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [nomor || null, userId, customerNama || null, nim || null, username || null, kelas || null, JSON.stringify(items || []), totalHarga || 0, 'menunggu', catatan || null, paymentMethod || 'Tunai']
+    );
+    res.status(201).json({ id: result.insertId, nomor, userId, status: 'menunggu', totalHarga: totalHarga || 0 });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 app.get('/api/orders', async (req, res) => {
-    try {
-        const orders = await Order.find().sort({ createdAt: -1 });
-        res.json(orders);
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
-    }
+  try {
+    const [rows] = await getPool().query('SELECT * FROM orders ORDER BY id DESC');
+    res.json(rows.map(mapOrder));
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 app.get('/api/orders/user/:userId', async (req, res) => {
-    try {
-        const orders = await Order.find({ userId: req.params.userId }).sort({ createdAt: -1 });
-        res.json(orders);
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
-    }
+  try {
+    const [rows] = await getPool().query('SELECT * FROM orders WHERE userId = ? ORDER BY id DESC', [req.params.userId]);
+    res.json(rows.map(mapOrder));
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 app.put('/api/orders/:id/status', async (req, res) => {
-    try {
-        const { status } = req.body;
-        const order = await Order.findByIdAndUpdate(req.params.id, { status }, { new: true });
-        if (!order) return res.status(404).json({ message: 'Pesanan tidak ditemukan' });
-        res.json(order);
-    } catch (error) {
-        res.status(500).json({ message: 'Server error' });
-    }
+  try {
+    const { status } = req.body;
+    const [result] = await getPool().query('UPDATE orders SET status = ? WHERE id = ?', [status, req.params.id]);
+    if (result.affectedRows === 0) return res.status(404).json({ message: 'Pesanan tidak ditemukan' });
+    res.json({ message: 'Status diperbarui', status });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
-app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-});
+initDb()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Server running on http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Gagal terhubung ke MySQL:', err.message);
+    process.exit(1);
+  });
