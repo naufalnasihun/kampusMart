@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+import '../widgets/app_theme.dart';
+import '../widgets/ui.dart';
+import '../app_store.dart';
+import '../app_models.dart';
+
+class AdminNotifikasi extends StatelessWidget {
+  const AdminNotifikasi({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <_NotifItem>[];
+
+    for (final p in AppStore.pesanans) {
+      if (p.status == OrderStatus.menunggu) {
+        items.add(_NotifItem(
+          icon: Icons.hourglass_top_rounded,
+          color: AppTheme.warning,
+          title: 'Pesanan baru menunggu diproses',
+          subtitle: '${p.nomor} • ${p.customerNama}',
+          waktu: p.waktu,
+        ));
+      }
+      if (p.status == OrderStatus.siapDiambil) {
+        items.add(_NotifItem(
+          icon: Icons.room_service_rounded,
+          color: AppTheme.success,
+          title: 'Pesanan siap diambil',
+          subtitle: '${p.nomor} • ${p.customerNama}',
+          waktu: p.waktu,
+        ));
+      }
+    }
+
+    for (final m in AppStore.menus) {
+      if (m.stok <= 5) {
+        items.add(_NotifItem(
+          icon: Icons.inventory_2_rounded,
+          color: m.stok == 0 ? AppTheme.error : AppTheme.warning,
+          title: 'Stok menipis: ${m.nama}',
+          subtitle: m.stok == 0 ? 'Stok habis' : 'Sisa stok: ${m.stok}',
+          waktu: DateTime.now(),
+        ));
+      }
+    }
+
+    items.sort((a, b) => b.waktu.compareTo(a.waktu));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Notifikasi', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
+        const SizedBox(height: 4),
+        const Text(
+          'Pemberitahuan pesanan dan kondisi stok yang perlu ditindaklanjuti.',
+          style: TextStyle(fontSize: 12, color: AppTheme.muted),
+        ),
+        const SizedBox(height: 16),
+        if (items.isEmpty)
+          emptyState(
+            icon: Icons.notifications_none_rounded,
+            title: 'Tidak ada notifikasi',
+            subtitle: 'Semua pesanan dan stok dalam kondisi aman.',
+          )
+        else
+          ...items.map((n) => _notifTile(n)),
+      ],
+    );
+  }
+
+  Widget _notifTile(_NotifItem n) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(color: n.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+          child: Icon(n.icon, color: n.color, size: 20),
+        ),
+        title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: AppTheme.ink)),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(n.subtitle, style: const TextStyle(fontSize: 12, color: AppTheme.muted)),
+        ),
+        trailing: Text(_fmt(n.waktu), style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+      ),
+    );
+  }
+
+  String _fmt(DateTime d) {
+    final dd = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    final hh = d.hour.toString().padLeft(2, '0');
+    final mi = d.minute.toString().padLeft(2, '0');
+    return '$dd/$mm $hh:$mi';
+  }
+}
+
+class _NotifItem {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final DateTime waktu;
+  const _NotifItem({required this.icon, required this.color, required this.title, required this.subtitle, required this.waktu});
+}
