@@ -6,6 +6,7 @@ import '../app_models.dart';
 import '../features/orders/order_detail_page.dart';
 import '../features/receipt/receipt_page.dart';
 import '../features/chat/chat_sheet.dart';
+import '../features/orders/order_qr_dialog.dart';
 
 /// Riwayat pesanan milik customer yang sedang login.
 class CustomerOrders extends StatefulWidget {
@@ -144,6 +145,12 @@ class _CustomerOrdersState extends State<CustomerOrders> {
                   ),
                   label: const Text('Chat', style: TextStyle(fontSize: 12)),
                 ),
+                if (p.status != OrderStatus.selesai)
+                  FilledButton.icon(
+                    onPressed: () => showOrderQr(context, nomor: p.nomor, customerNama: p.customerNama, nim: p.nim),
+                    icon: const Icon(Icons.qr_code_rounded, size: 16),
+                    label: const Text('QR', style: TextStyle(fontSize: 12)),
+                  ),
               ],
             ),
           ],
