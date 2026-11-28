@@ -90,6 +90,19 @@ async function createTables(p) {
       updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB;
   `);
+
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS chats (
+      id VARCHAR(50) PRIMARY KEY,
+      pesananId VARCHAR(50) NOT NULL,
+      senderId VARCHAR(50) NOT NULL,
+      senderNama VARCHAR(150) NULL,
+      senderRole VARCHAR(20) NULL,
+      text TEXT NULL,
+      readByReceiver TINYINT(1) NOT NULL DEFAULT 0,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+  `);
 }
 
 async function seed(p) {

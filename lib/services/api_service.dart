@@ -111,6 +111,38 @@ class ApiService {
     if (res.statusCode != 200) throw Exception('Gagal menghapus menu (${res.statusCode}).');
   }
 
+  // --- Chat ---
+  Future<List<ChatMessage>> fetchChats() async {
+    final res = await http.get(Uri.parse('$_baseUrl/chats')).timeout(_timeout);
+    if (res.statusCode != 200) throw Exception('Gagal memuat chat (${res.statusCode}).');
+    return _decodeList(res.body).map(_chatFromApi).toList();
+  }
+
+  Future<void> createChat(ChatMessage c) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/chats'),
+      headers: _headers,
+      body: jsonEncode({
+        'id': c.id,
+        'pesananId': c.pesananId,
+        'senderId': c.senderId,
+        'senderNama': c.senderNama,
+        'senderRole': c.senderRole.name,
+        'text': c.text,
+      }),
+    ).timeout(_timeout);
+    if (res.statusCode != 201) throw Exception('Gagal mengirim chat (${res.statusCode}).');
+  }
+
+  Future<void> markChatRead(String pesananId, String myId) async {
+    final res = await http.put(
+      Uri.parse('$_baseUrl/chats/read'),
+      headers: _headers,
+      body: jsonEncode({'pesananId': pesananId, 'myId': myId}),
+    ).timeout(_timeout);
+    if (res.statusCode != 200) throw Exception('Gagal menandai chat (${res.statusCode}).');
+  }
+
   // --- Pemetaan JSON server -> model lokal ---
   MenuItem _menuFromApi(Map<String, dynamic> j) => MenuItem(
         id: (j['_id'] ?? j['id']).toString(),
@@ -148,5 +180,16 @@ class ApiService {
             .toList(),
         status: OrderStatus.values.firstWhere((s) => s.name == j['status'], orElse: () => OrderStatus.menunggu),
         metodeBayar: j['paymentMethod'],
+      );
+
+  ChatMessage _chatFromApi(Map<String, dynamic> j) => ChatMessage(
+        id: (j['id'] ?? j['_id']).toString(),
+        pesananId: (j['pesananId'] ?? '').toString(),
+        senderId: (j['senderId'] ?? '').toString(),
+        senderNama: j['senderNama'] ?? '',
+        senderRole: UserRole.values.firstWhere((r) => r.name == j['senderRole'], orElse: () => UserRole.customer),
+        text: j['text'] ?? '',
+        waktu: DateTime.tryParse(j['createdAt'] ?? '')?.toLocal() ?? DateTime.now(),
+        readByReceiver: j['readByReceiver'] == 1 || j['readByReceiver'] == true,
       );
 }

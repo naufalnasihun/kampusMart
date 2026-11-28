@@ -55,6 +55,19 @@ function mapOrder(r) {
   };
 }
 
+function mapChat(r) {
+  return {
+    id: r.id,
+    pesananId: r.pesananId,
+    senderId: r.senderId,
+    senderNama: r.senderNama,
+    senderRole: r.senderRole,
+    text: r.text,
+    readByReceiver: toBool(r.readByReceiver),
+    createdAt: r.createdAt,
+  };
+}
+
 // --- Auth Endpoints ---
 
 // Register
@@ -305,6 +318,58 @@ app.put('/api/orders/:id/status', async (req, res) => {
     const [result] = await getPool().query('UPDATE orders SET status = ? WHERE id = ?', [status, req.params.id]);
     if (result.affectedRows === 0) return res.status(404).json({ message: 'Pesanan tidak ditemukan' });
     res.json({ message: 'Status diperbarui', status });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// --- Chat Endpoints ---
+app.get('/api/chats', async (req, res) => {
+  try {
+    const [rows] = await getPool().query('SELECT * FROM chats ORDER BY createdAt ASC');
+    res.json(rows.map(mapChat));
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/chats/user/:userId', async (req, res) => {
+  try {
+    const [rows] = await getPool().query(
+      'SELECT * FROM chats WHERE senderId = ? OR pesananId IN (SELECT id FROM orders WHERE userId = ?) ORDER BY createdAt ASC',
+      [req.params.userId, req.params.userId]
+    );
+    res.json(rows.map(mapChat));
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/chats', async (req, res) => {
+  try {
+    const { id, pesananId, senderId, senderNama, senderRole, text } = req.body;
+    if (!id || !pesananId || !senderId) {
+      return res.status(400).json({ message: 'Data chat tidak lengkap' });
+    }
+    await getPool().query(
+      'INSERT INTO chats (id, pesananId, senderId, senderNama, senderRole, text, readByReceiver) VALUES (?, ?, ?, ?, ?, ?, 0)',
+      [id, pesananId, senderId, senderNama || null, senderRole || null, text || null]
+    );
+    res.status(201).json({ id, pesananId, senderId, senderNama, senderRole, text, readByReceiver: false });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.put('/api/chats/read', async (req, res) => {
+  try {
+    const { pesananId, myId } = req.body;
+    if (!pesananId || !myId) return res.status(400).json({ message: 'Data tidak lengkap' });
+    const [result] = await getPool().query(
+      'UPDATE chats SET readByReceiver = 1 WHERE pesananId = ? AND senderId <> ?',
+      [pesananId, myId]
+    );
+    res.json({ message: 'Ditandai sudah dibaca', affected: result.affectedRows });
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
   }

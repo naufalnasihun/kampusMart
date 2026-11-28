@@ -34,6 +34,10 @@ class AppStore {
       pesanans
         ..clear()
         ..addAll(serverOrders);
+      final serverChats = await _api.fetchChats();
+      chats
+        ..clear()
+        ..addAll(serverChats);
     } catch (_) {
       // Gagal sinkronisasi: pertahankan data lokal yang sudah ada.
     }
@@ -122,8 +126,8 @@ class AppStore {
   static void deleteMenu(String id){ menus.removeWhere((x)=>x.id==id); save(); _sync(() => _api.deleteMenu(id)); }
   static List<ChatMessage> chatFor(String id)=> chats.where((c)=>c.pesananId==id).toList()..sort((a,b)=>a.waktu.compareTo(b.waktu));
   static int unreadFor(String pid,String myId)=> chats.where((c)=>c.pesananId==pid && c.senderId!=myId && !c.readByReceiver).length;
-  static void sendChat({required String pesananId, required String text}){ final me=currentUser!; chats.add(ChatMessage(id:'c${DateTime.now().millisecondsSinceEpoch}', pesananId:pesananId, senderId:me.id, senderNama:me.nama, senderRole:me.role, text:text.trim(), waktu:DateTime.now())); save(); }
-  static void markRead(String pid,String myId){ for(final c in chats){ if(c.pesananId==pid && c.senderId!=myId) c.readByReceiver=true; } save(); }
+  static void sendChat({required String pesananId, required String text}){ final me=currentUser!; final msg=ChatMessage(id:'c${DateTime.now().millisecondsSinceEpoch}', pesananId:pesananId, senderId:me.id, senderNama:me.nama, senderRole:me.role, text:text.trim(), waktu:DateTime.now()); chats.add(msg); save(); _sync(() => _api.createChat(msg)); }
+  static void markRead(String pid,String myId){ for(final c in chats){ if(c.pesananId==pid && c.senderId!=myId) c.readByReceiver=true; } save(); _sync(() => _api.markChatRead(pid, myId)); }
   static void updatePesananStatus(String pid, OrderStatus s) {
     final i = pesanans.indexWhere((x) => x.id == pid);
     if (i != -1) pesanans[i] = pesanans[i].copyWith(status: s);
