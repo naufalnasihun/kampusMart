@@ -50,5 +50,19 @@ app.*.map.json
 # Node.js (server)
 node_modules/
 server/node_modules/
+server/uploads/
 npm-debug.log*
 yarn-error.log*
+
+# Environment variables (JANGAN di-commit — berisi kredensial)
+.env
+server/.env
+*.env
+!server/.env.example
+
+# Build artifacts Android
+android/build/
+android/app/build/
+
+# Flutter DevTools
+devtools_options.yaml

@@ -35,67 +35,79 @@ class _AdminOrdersState extends State<AdminOrders> {
     }).toList()..sort((a, b) => b.waktu.compareTo(a.waktu));
   }
 
+  Future<void> _refresh() async {
+    await AppStore.syncFromApi();
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = _filtered;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text('Pesanan', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
-        const SizedBox(height: 4),
-        Text('Kelola semua pesanan dari semua customer.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _search,
-          textInputAction: TextInputAction.search,
-          onChanged: (v) => setState(() => _query = v),
-          decoration: InputDecoration(
-            hintText: 'Cari nomor, nama, NIM, atau menu…',
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: _query.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Bersihkan',
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () {
-                      _search.clear();
-                      setState(() => _query = '');
-                    },
-                  ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _chip(null, 'Semua'),
-              ...OrderStatus.values.map((s) => _chip(s, statusLabel(s))),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (list.isEmpty)
-          emptyState(
-            icon: Icons.search_off_rounded,
-            title: 'Tidak ada pesanan',
-            subtitle: _query.isEmpty ? 'Belum ada transaksi hari ini.' : 'Tidak ada pesanan yang cocok dengan "$_query".',
-          )
-        else
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Column(
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Pesanan', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
+            const SizedBox(height: 4),
+            Text('Kelola semua pesanan dari semua customer.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: 'Cari nomor, nama, NIM, atau menu…',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Bersihkan',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () {
+                          _search.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
                 children: [
-                  for (int i = 0; i < list.length; i++) ...[
-                    _orderTile(list[i]),
-                    if (i != list.length - 1) const Divider(height: 20),
-                  ],
+                  _chip(null, 'Semua'),
+                  ...OrderStatus.values.map((s) => _chip(s, statusLabel(s))),
                 ],
               ),
             ),
-          ),
-      ],
+            const SizedBox(height: 12),
+            if (list.isEmpty)
+              emptyState(
+                icon: Icons.search_off_rounded,
+                title: 'Tidak ada pesanan',
+                subtitle: _query.isEmpty ? 'Belum ada transaksi hari ini.' : 'Tidak ada pesanan yang cocok dengan "$_query".',
+              )
+            else
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Column(
+                    children: [
+                      for (int i = 0; i < list.length; i++) ...[
+                        _orderTile(list[i]),
+                        if (i != list.length - 1) const Divider(height: 20),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
     );
   }
 

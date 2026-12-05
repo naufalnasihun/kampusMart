@@ -1,5 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_picker/image_picker.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
 import '../app_store.dart';
@@ -90,17 +93,23 @@ class _AdminMenusState extends State<AdminMenus> {
   }
 
   Widget _menuItem(MenuItem m) {
+    final foto = m.fotoUrl;
+    final isData = foto != null && foto.startsWith('data:');
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: CachedNetworkImage(
-              imageUrl: m.fotoUrl ?? '',
-              fit: BoxFit.cover,
-              errorWidget: (_, _, _) => Container(color: AppTheme.bg, child: Icon(Icons.restaurant, color: AppTheme.muted)),
-            ),
+            child: foto == null || foto.isEmpty
+                ? Container(color: AppTheme.bg, child: Icon(Icons.restaurant, color: AppTheme.muted))
+                : isData
+                    ? Image.memory(base64Decode(foto.split(',')[1]), fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(color: AppTheme.bg, child: Icon(Icons.restaurant, color: AppTheme.muted)))
+                    : CachedNetworkImage(
+                        imageUrl: foto,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, _, _) => Container(color: AppTheme.bg, child: Icon(Icons.restaurant, color: AppTheme.muted)),
+                      ),
           ),
           Padding(
             padding: const EdgeInsets.all(8),
@@ -178,6 +187,8 @@ class _MenuFormState extends State<_MenuForm> {
   late TextEditingController namaC, hargaC, descC, fotoC, stokC;
   String kategori = 'Makanan';
   bool tersedia = true;
+  Uint8List? _previewBytes;
+  bool _uploading = false;
 
   @override
   void initState() {
@@ -190,6 +201,59 @@ class _MenuFormState extends State<_MenuForm> {
     stokC = TextEditingController(text: e != null ? e.stok.toString() : '10');
     kategori = e?.kategori ?? 'Makanan';
     tersedia = e?.tersedia ?? true;
+  }
+
+  Future<void> _pickImage() async {
+    if (_uploading) return;
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 75,
+      maxWidth: 1280,
+    );
+    if (picked == null) return;
+
+    final bytes = await picked.readAsBytes();
+    // Validasi ukuran (maks ~3MB setelah base64, tapi cek raw bytes juga).
+    if (bytes.length > 4 * 1024 * 1024) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ukuran gambar terlalu besar (maks 4MB)')),
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      _previewBytes = bytes;
+      _uploading = true;
+    });
+
+    try {
+      final ext = picked.path.split('.').last.toLowerCase();
+      final mime = ext == 'png' ? 'image/png' : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
+      final b64 = base64Encode(bytes);
+      final dataUrl = 'data:$mime;base64,$b64';
+      // Upload ke server (pada mode mock, data URL dikembalikan apa adanya).
+      final url = await AppStore.uploadMenuImage(dataUrl);
+      if (!mounted) return;
+      setState(() => fotoC.text = url);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal upload: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  void _clearImage() {
+    setState(() {
+      fotoC.text = '';
+      _previewBytes = null;
+    });
   }
 
   void save() {
@@ -217,6 +281,9 @@ class _MenuFormState extends State<_MenuForm> {
 
   @override
   Widget build(BuildContext context) {
+    final hasImage = fotoC.text.trim().isNotEmpty;
+    final isDataUrl = fotoC.text.startsWith('data:');
+    final isNetworkUrl = hasImage && !isDataUrl;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Form(
@@ -225,6 +292,89 @@ class _MenuFormState extends State<_MenuForm> {
           children: [
             const Text('Edit Menu & Stok', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
             const SizedBox(height: 16),
+            // Preview & upload gambar
+            Stack(
+              children: [
+                GestureDetector(
+                  onTap: _uploading ? null : _pickImage,
+                  child: Container(
+                    width: double.infinity,
+                    height: 160,
+                    decoration: BoxDecoration(
+                      color: AppTheme.bg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.line),
+                    ),
+                    child: _previewBytes != null
+                        ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(_previewBytes!, fit: BoxFit.cover))
+                        : isDataUrl
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.memory(
+                                  base64Decode(fotoC.text.split(',')[1]),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Icon(Icons.image_not_supported_rounded),
+                                ),
+                              )
+                            : isNetworkUrl
+                                ? ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: CachedNetworkImage(
+                                      imageUrl: fotoC.text,
+                                      fit: BoxFit.cover,
+                                      errorWidget: (_, _, _) => const Icon(Icons.image_not_supported_rounded),
+                                      placeholder: (_, _) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                                    ),
+                                  )
+                                : Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.add_a_photo_rounded, size: 36, color: AppTheme.muted),
+                                      const SizedBox(height: 6),
+                                      Text('Tap untuk upload foto menu', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                                    ],
+                                  ),
+                  ),
+                ),
+                // Loading overlay saat upload
+                if (_uploading)
+                  Positioned.fill(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
+                            SizedBox(height: 8),
+                            Text('Mengupload...', style: TextStyle(color: Colors.white, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                // Tombol hapus gambar
+                if (hasImage && !_uploading)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: InkWell(
+                      onTap: _clearImage,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                        child: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextFormField(controller: fotoC, decoration: const InputDecoration(labelText: 'URL Foto (opsional)', hintText: 'atau biarkan kosong'), style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 12),
             TextFormField(controller: namaC, decoration: const InputDecoration(labelText: 'Nama')),
             const SizedBox(height: 12),
             TextFormField(controller: hargaC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Harga')),
@@ -233,7 +383,14 @@ class _MenuFormState extends State<_MenuForm> {
             const SizedBox(height: 12),
             SwitchListTile(title: const Text('Tersedia'), value: tersedia, onChanged: (v) => setState(() => tersedia = v)),
             const SizedBox(height: 16),
-            SizedBox(height: 48, child: FilledButton(onPressed: save, child: const Text('Simpan'))),
+            SizedBox(
+              height: 48,
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _uploading ? null : save,
+                child: _uploading ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Simpan'),
+              ),
+            ),
           ],
         ),
       ),

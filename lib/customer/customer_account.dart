@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/app_theme.dart';
+import '../widgets/ui.dart';
 import '../app_store.dart';
 import '../services/auth_service.dart';
 import '../login_page.dart';
@@ -33,25 +34,47 @@ class _CustomerAccountState extends State<CustomerAccount> {
   }
 
   void _editProfile() {
+    final user = AppStore.currentUser;
+    if (user == null) return;
+    final namaC = TextEditingController(text: user.nama);
+    final emailC = TextEditingController(text: user.email);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (_) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('Edit Profil', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
             const SizedBox(height: 16),
-            TextFormField(initialValue: AppStore.currentUser?.nama, decoration: const InputDecoration(labelText: 'Nama Lengkap')),
+            TextFormField(controller: namaC, decoration: const InputDecoration(labelText: 'Nama Lengkap')),
             const SizedBox(height: 12),
-            TextFormField(initialValue: AppStore.currentUser?.email, decoration: const InputDecoration(labelText: 'Email')),
+            TextFormField(controller: emailC, decoration: const InputDecoration(labelText: 'Email')),
             const SizedBox(height: 20),
-            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Simpan Perubahan')),
+            FilledButton(
+              onPressed: () {
+                final nama = namaC.text.trim();
+                if (nama.isEmpty) {
+                  showError(ctx, 'Nama tidak boleh kosong');
+                  return;
+                }
+                user.nama = nama;
+                user.email = emailC.text.trim();
+                AppStore.updateUser(user);
+                Navigator.pop(ctx);
+                setState(() {});
+                showSuccess(context, 'Profil berhasil diperbarui.');
+              },
+              child: const Text('Simpan Perubahan'),
+            ),
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      namaC.dispose();
+      emailC.dispose();
+    });
   }
 
   void _showSettings() {

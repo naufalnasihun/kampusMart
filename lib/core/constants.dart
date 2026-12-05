@@ -16,6 +16,12 @@ class ApiConfig {
     return 'http://10.0.2.2:3000/api';
   }
 
+  /// URL server tanpa suffix `/api` — untuk koneksi Socket.IO.
+  static String get socketUrl {
+    final url = baseUrl;
+    return url.endsWith('/api') ? url.substring(0, url.length - 4) : url;
+  }
+
   static const timeout = Duration(seconds: 15);
 }
 

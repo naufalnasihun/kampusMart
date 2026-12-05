@@ -1,13 +1,23 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../core/constants.dart';
+import '../core/storage.dart';
 import '../app_models.dart';
 
 /// Klien REST untuk mode backend nyata ([ApiConfig.useMock] == false).
 /// Semua endpoint mengikuti kontrak di `server/server.js`.
 class ApiService {
   final String _baseUrl = ApiConfig.baseUrl;
-  static const Map<String, String> _headers = {'Content-Type': 'application/json'};
+
+  /// Header standar + token otorisasi bila user sudah login.
+  static Map<String, String> get _headers {
+    final token = AppStorage.token;
+    return {
+      'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
+
   static const Duration _timeout = Duration(seconds: 10);
   static final RegExp _objectId = RegExp(r'^[0-9a-fA-F]{24}$');
 
@@ -49,6 +59,7 @@ class ApiService {
         'totalHarga': p.total,
         'status': p.status.name,
         'paymentMethod': p.metodeBayar,
+        'buktiBayarUrl': p.buktiBayarUrl,
       }),
     ).timeout(_timeout);
     if (res.statusCode != 201) throw Exception('Gagal menyimpan pesanan (${res.statusCode}).');
@@ -111,6 +122,30 @@ class ApiService {
     if (res.statusCode != 200) throw Exception('Gagal menghapus menu (${res.statusCode}).');
   }
 
+  /// Upload gambar (base64 data URL) ke server. Mengembalikan URL absolut gambar.
+  /// Bila mode mock aktif, data URL dikembalikan apa adanya.
+  Future<String> uploadImage(String dataUrl) async {
+    if (ApiConfig.useMock) return dataUrl;
+    final res = await http
+        .post(
+          Uri.parse('$_baseUrl/upload'),
+          headers: _headers,
+          body: jsonEncode({'data': dataUrl}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 201) {
+      final msg = jsonDecode(res.body)['message'] ?? 'Gagal upload gambar';
+      throw Exception(msg);
+    }
+    final url = jsonDecode(res.body)['url'] as String? ?? '';
+    // Ubah URL relatif (/uploads/...) menjadi absolut berdasarkan baseUrl.
+    if (url.startsWith('/')) {
+      final uri = Uri.parse(_baseUrl);
+      return '${uri.scheme}://${uri.authority}$url';
+    }
+    return url;
+  }
+
   // --- Chat ---
   Future<List<ChatMessage>> fetchChats() async {
     final res = await http.get(Uri.parse('$_baseUrl/chats')).timeout(_timeout);
@@ -143,6 +178,70 @@ class ApiService {
     if (res.statusCode != 200) throw Exception('Gagal menandai chat (${res.statusCode}).');
   }
 
+  // --- Review ---
+  Future<List<Review>> fetchReviews(String menuId) async {
+    final res = await http.get(Uri.parse('$_baseUrl/reviews/$menuId')).timeout(_timeout);
+    if (res.statusCode != 200) throw Exception('Gagal memuat ulasan (${res.statusCode}).');
+    return _decodeList(res.body).map((j) => Review.fromJson(j)).toList();
+  }
+
+  Future<void> createReview(Review r) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/reviews'),
+      headers: _headers,
+      body: jsonEncode({
+        'menuId': r.menuId,
+        'userId': r.userId,
+        'userName': r.userName,
+        'rating': r.rating,
+        'comment': r.comment,
+      }),
+    ).timeout(_timeout);
+    if (res.statusCode != 201) throw Exception('Gagal mengirim ulasan (${res.statusCode}).');
+  }
+
+  // --- Voucher ---
+  Future<List<Voucher>> fetchVouchers() async {
+    final res = await http.get(Uri.parse('$_baseUrl/vouchers')).timeout(_timeout);
+    if (res.statusCode != 200) throw Exception('Gagal memuat voucher (${res.statusCode}).');
+    return _decodeList(res.body).map((j) => Voucher.fromJson(j)).toList();
+  }
+
+  Future<void> createVoucher(Voucher v) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/vouchers'),
+      headers: _headers,
+      body: jsonEncode({
+        'kode': v.kode,
+        'nama': v.nama,
+        'diskonPersen': v.diskonPersen,
+        'diskonNominal': v.diskonNominal,
+        'minBelanja': v.minBelanja,
+        'aktif': v.aktif,
+        'berlakuHingga': v.berlakuHingga?.toIso8601String(),
+      }),
+    ).timeout(_timeout);
+    if (res.statusCode != 201) throw Exception('Gagal membuat voucher (${res.statusCode}).');
+  }
+
+  Future<Map<String, dynamic>> applyVoucher(String kode, int total) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/vouchers/apply'),
+      headers: _headers,
+      body: jsonEncode({'kode': kode, 'total': total}),
+    ).timeout(_timeout);
+    if (res.statusCode != 200) {
+      final msg = jsonDecode(res.body)['message'] ?? 'Voucher tidak valid';
+      throw Exception(msg);
+    }
+    return Map<String, dynamic>.from(jsonDecode(res.body) as Map);
+  }
+
+  Future<void> deleteVoucher(String id) async {
+    final res = await http.delete(Uri.parse('$_baseUrl/vouchers/$id')).timeout(_timeout);
+    if (res.statusCode != 200) throw Exception('Gagal menghapus voucher (${res.statusCode}).');
+  }
+
   // --- Pemetaan JSON server -> model lokal ---
   MenuItem _menuFromApi(Map<String, dynamic> j) => MenuItem(
         id: (j['_id'] ?? j['id']).toString(),
@@ -153,6 +252,8 @@ class ApiService {
         tersedia: j['tersedia'] ?? true,
         fotoUrl: j['gambar'],
         stok: (j['stok'] as num?)?.toInt() ?? 0,
+        rating: (j['rating'] as num?)?.toDouble() ?? 0,
+        ratingCount: (j['ratingCount'] as num?)?.toInt() ?? 0,
       );
 
   AppUser _userFromApi(Map<String, dynamic> j) => AppUser(
@@ -163,6 +264,7 @@ class ApiService {
         role: UserRole.values.firstWhere((r) => r.name == j['role'], orElse: () => UserRole.customer),
         identitas: j['nim'] ?? '',
         kelas: j['kelas'],
+        points: (j['points'] as num?)?.toInt() ?? 0,
       );
 
   Pesanan _orderFromApi(Map<String, dynamic> j) => Pesanan(
@@ -180,6 +282,7 @@ class ApiService {
             .toList(),
         status: OrderStatus.values.firstWhere((s) => s.name == j['status'], orElse: () => OrderStatus.menunggu),
         metodeBayar: j['paymentMethod'],
+        buktiBayarUrl: j['buktiBayarUrl'],
       );
 
   ChatMessage _chatFromApi(Map<String, dynamic> j) => ChatMessage(

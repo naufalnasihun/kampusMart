@@ -1,6 +1,6 @@
 // Nongkrongin Univ — models
 enum UserRole { admin, kasir, customer }
-enum OrderStatus { menunggu, diproses, siapDiambil, selesai }
+enum OrderStatus { menunggu, verifikasi, diproses, siapDiambil, selesai, dibatalkan }
 
 String roleLabel(UserRole r) {
   switch (r) {
@@ -12,9 +12,11 @@ String roleLabel(UserRole r) {
 String statusLabel(OrderStatus s) {
   switch (s) {
     case OrderStatus.menunggu: return 'Menunggu';
+    case OrderStatus.verifikasi: return 'Verifikasi Bayar';
     case OrderStatus.diproses: return 'Diproses';
     case OrderStatus.siapDiambil: return 'Siap Diambil';
     case OrderStatus.selesai: return 'Selesai';
+    case OrderStatus.dibatalkan: return 'Dibatalkan';
   }
 }
 
@@ -26,7 +28,8 @@ class AppUser {
   UserRole role;
   String identitas; // ID admin/kasir atau NIM fallback
   String? kelas;
-  AppUser({required this.id, required this.nama, required this.email, required this.password, required this.role, required this.identitas, this.kelas});
+  int points; // poin loyalti customer
+  AppUser({required this.id, required this.nama, required this.email, required this.password, required this.role, required this.identitas, this.kelas, this.points = 0});
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -36,6 +39,7 @@ class AppUser {
         'role': role.name,
         'identitas': identitas,
         'kelas': kelas,
+        'points': points,
       };
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
@@ -46,6 +50,7 @@ class AppUser {
         role: UserRole.values.firstWhere((r) => r.name == j['role'], orElse: () => UserRole.customer),
         identitas: j['identitas'] ?? '',
         kelas: j['kelas'],
+        points: (j['points'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -58,7 +63,9 @@ class MenuItem {
   bool tersedia;
   String? fotoUrl;
   int stok;
-  MenuItem({required this.id, required this.nama, required this.harga, required this.deskripsi, required this.kategori, this.tersedia = true, this.fotoUrl, this.stok = 10});
+  double rating; // rata-rata rating
+  int ratingCount; // jumlah ulasan
+  MenuItem({required this.id, required this.nama, required this.harga, required this.deskripsi, required this.kategori, this.tersedia = true, this.fotoUrl, this.stok = 10, this.rating = 0, this.ratingCount = 0});
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -69,6 +76,8 @@ class MenuItem {
         'tersedia': tersedia,
         'fotoUrl': fotoUrl,
         'stok': stok,
+        'rating': rating,
+        'ratingCount': ratingCount,
       };
 
   factory MenuItem.fromJson(Map<String, dynamic> j) => MenuItem(
@@ -80,6 +89,8 @@ class MenuItem {
         tersedia: j['tersedia'] ?? true,
         fotoUrl: j['fotoUrl'],
         stok: (j['stok'] as num?)?.toInt() ?? 0,
+        rating: (j['rating'] as num?)?.toDouble() ?? 0,
+        ratingCount: (j['ratingCount'] as num?)?.toInt() ?? 0,
       );
 }
 class CartItem {
@@ -199,4 +210,83 @@ class ChatMessage {
         waktu: DateTime.tryParse(j['waktu'] ?? '') ?? DateTime.now(),
         readByReceiver: j['readByReceiver'] ?? false,
       );
+}
+
+/// Ulasan & rating menu dari customer.
+class Review {
+  final String id;
+  final String menuId;
+  final String userId;
+  final String userName;
+  final int rating; // 1-5
+  final String comment;
+  final DateTime waktu;
+  Review({required this.id, required this.menuId, required this.userId, required this.userName, required this.rating, required this.comment, required this.waktu});
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'menuId': menuId,
+        'userId': userId,
+        'userName': userName,
+        'rating': rating,
+        'comment': comment,
+        'waktu': waktu.toIso8601String(),
+      };
+
+  factory Review.fromJson(Map<String, dynamic> j) => Review(
+        id: j['id'].toString(),
+        menuId: j['menuId'] ?? '',
+        userId: j['userId'] ?? '',
+        userName: j['userName'] ?? '',
+        rating: (j['rating'] as num?)?.toInt() ?? 5,
+        comment: j['comment'] ?? '',
+        waktu: DateTime.tryParse(j['waktu'] ?? '') ?? DateTime.now(),
+      );
+}
+
+/// Voucher diskon yang bisa dibuat admin & dipakai customer di checkout.
+class Voucher {
+  final String id;
+  final String kode;
+  final String nama;
+  final int diskonPersen; // 0-100
+  final int? diskonNominal; // diskon tetap (opsional, salah satu)
+  final int minBelanja; // minimal total untuk bisa dipakai
+  final bool aktif;
+  final DateTime? berlakuHingga;
+  Voucher({required this.id, required this.kode, required this.nama, this.diskonPersen = 0, this.diskonNominal, this.minBelanja = 0, this.aktif = true, this.berlakuHingga});
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'kode': kode,
+        'nama': nama,
+        'diskonPersen': diskonPersen,
+        'diskonNominal': diskonNominal,
+        'minBelanja': minBelanja,
+        'aktif': aktif,
+        'berlakuHingga': berlakuHingga?.toIso8601String(),
+      };
+
+  factory Voucher.fromJson(Map<String, dynamic> j) => Voucher(
+        id: j['id'].toString(),
+        kode: j['kode'] ?? '',
+        nama: j['nama'] ?? '',
+        diskonPersen: (j['diskonPersen'] as num?)?.toInt() ?? 0,
+        diskonNominal: (j['diskonNominal'] as num?)?.toInt(),
+        minBelanja: (j['minBelanja'] as num?)?.toInt() ?? 0,
+        aktif: j['aktif'] ?? true,
+        berlakuHingga: j['berlakuHingga'] != null ? DateTime.tryParse(j['berlakuHingga']) : null,
+      );
+
+  /// Hitung potongan untuk total belanja tertentu.
+  int hitungDiskon(int total) {
+    if (total < minBelanja) return 0;
+    if (diskonNominal != null && diskonNominal! > 0) {
+      return diskonNominal!.clamp(0, total);
+    }
+    if (diskonPersen > 0) {
+      return (total * diskonPersen ~/ 100).clamp(0, total);
+    }
+    return 0;
+  }
 }

@@ -56,7 +56,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
       return;
     }
     AppStore.addToCart(m);
-    showSuccess(context, '${m.nama} ditambahkan ke keranjang.');
+    showCartAdded(context, m.nama);
   }
 
   void _openDetail(MenuItem m) {
@@ -66,54 +66,78 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
     );
   }
 
+// Di _menuCard
   Widget _menuCard(MenuItem m) {
     final available = m.tersedia && m.stok > 0;
+    final isFav = AppStore.isFavorite(AppStore.currentUser?.id ?? '', m.id);
+    final icon = m.kategori == 'Minuman' ? Icons.local_cafe_rounded : Icons.restaurant_rounded;
     return Card(
-      child: InkWell(
-        onTap: () => _openDetail(m),
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: foodPlaceholder(
-                m.kategori == 'Minuman' ? Icons.local_cafe_rounded : Icons.restaurant_rounded,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(m.nama, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                  const SizedBox(height: 4),
-                  Text(rupiah(m.harga), style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w800, fontSize: 13)),
-                  const SizedBox(height: 6),
-                  Row(
+      child: Stack(
+        children: [
+          InkWell(
+            onTap: () => _openDetail(m),
+            borderRadius: BorderRadius.circular(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: m.fotoUrl != null
+                      ? Image.network(
+                          m.fotoUrl!,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (_, child, progress) => progress == null ? child : foodPlaceholder(icon),
+                          errorBuilder: (_, _, _) => foodPlaceholder(icon),
+                        )
+                      : foodPlaceholder(icon),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          available ? 'Tersedia' : 'Habis',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: available ? AppTheme.success : AppTheme.error,
+                      Text(m.nama, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                      const SizedBox(height: 4),
+                      Text(rupiah(m.harga), style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              available ? 'Stok: ${m.stok}' : 'Habis',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: available ? AppTheme.success : AppTheme.error,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: available ? () => _addToCart(m) : null,
-                        icon: Icon(Icons.add_circle_rounded, color: available ? AppTheme.primary : AppTheme.muted),
-                        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                        padding: EdgeInsets.zero,
+                          IconButton(
+                            onPressed: available ? () => _addToCart(m) : null,
+                            icon: Icon(Icons.add_circle_rounded, color: available ? AppTheme.primary : AppTheme.muted),
+                            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          Positioned(
+            top: 4,
+            right: 4,
+            child: IconButton(
+              icon: Icon(isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: isFav ? AppTheme.error : AppTheme.muted, size: 20),
+              onPressed: () {
+                setState(() {
+                  AppStore.toggleFavorite(AppStore.currentUser?.id ?? '', m.id);
+                });
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -124,6 +148,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
     final menus = _filteredMenus;
     final activeOrders = _activeOrders;
     final recommendations = _recommendations;
+    final points = user?.points ?? 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,6 +157,55 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
         Text('Selamat datang, ${user?.nama ?? 'Mahasiswa'} 👋', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
         const SizedBox(height: 2),
         Text('Mau pesan apa hari ini?', style: TextStyle(color: AppTheme.muted, fontSize: 13)),
+        const SizedBox(height: 14),
+
+        // Poin loyalti card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [AppTheme.primaryDark, AppTheme.primary]),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.stars_rounded, color: Colors.amber, size: 24),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Poin Loyalti', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text('$points', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 26)),
+                        const SizedBox(width: 4),
+                        Text('poin', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12)),
+                        const SizedBox(width: 10),
+                        Text('≈ ${rupiah(points * 10)}', style: TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.w700, fontSize: 13)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Tooltip(
+                message: '1 poin = Rp10 diskon. Tukarkan di halaman checkout.',
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(999)),
+                  child: const Text('Info', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 14),
 
         // Search

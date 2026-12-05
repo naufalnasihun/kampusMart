@@ -39,32 +39,56 @@ class _KasirShellState extends State<KasirShell> {
   }
 
   void updateStatus(Pesanan p, OrderStatus next) async {
-    final order=[OrderStatus.menunggu, OrderStatus.diproses, OrderStatus.siapDiambil, OrderStatus.selesai];
-    final cur=order.indexOf(p.status), nxt=order.indexOf(next);
-    if(nxt<=cur){ showError(context,'Status tidak valid.'); return; }
-    if(nxt!=cur+1){ showError(context,'Harus berurutan: ${statusLabel(order[cur+1])} dulu.'); return; }
-    final ok=await showDialog<bool>(context:context, builder:(_)=> AlertDialog(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), title: Text('Ubah ke ${statusLabel(next)}?', style: const TextStyle(fontWeight: FontWeight.w800)), content: Text('Pesanan ${p.nomor}\n${p.customerNama} • ${p.nim} • ${p.username}'), actions:[TextButton(onPressed:()=>Navigator.pop(context,false), child: const Text('Batal')), FilledButton(onPressed:()=>Navigator.pop(context,true), child: const Text('Ya, ubah'))]));
-    if(ok!=true || !mounted) return;
-    setState(()=> p.status=next);
-    showSuccess(context,'${p.nomor} → ${statusLabel(next)}');
+    final order = [
+      OrderStatus.verifikasi,
+      OrderStatus.menunggu,
+      OrderStatus.diproses,
+      OrderStatus.siapDiambil,
+      OrderStatus.selesai
+    ];
+    final cur = order.indexOf(p.status), nxt = order.indexOf(next);
+    if (nxt <= cur) {
+      showError(context, 'Status tidak valid.');
+      return;
+    }
+    if (nxt != cur + 1) {
+      showError(context, 'Harus berurutan: ${statusLabel(order[cur + 1])} dulu.');
+      return;
+    }
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text('Ubah ke ${statusLabel(next)}?',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+            content: Text('Pesanan ${p.nomor}\n${p.customerNama} • ${p.nim} • ${p.username}'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Ya, ubah'))
+            ]));
+    if (ok != true || !mounted) return;
+    AppStore.updatePesananStatus(p.id, next);
+    setState(() {});
+    showSuccess(context, '${p.nomor} → ${statusLabel(next)}');
   }
+
   Future<void> logout() async {
     await AuthService().logout();
     if (!mounted) return;
-    Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder:(_)=> const LoginPage()), (_)=>false);
+    Navigator.pushAndRemoveUntil(
+        context, MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
   }
 
   void _scanQr() async {
-    final code = await Navigator.push(context, MaterialPageRoute(builder: (_) => const QrScannerPage()));
+    final code = await Navigator.push(
+        context, MaterialPageRoute(builder: (_) => const QrScannerPage()));
     if (!mounted || code == null) return;
     try {
       final p = AppStore.pesanans.firstWhere((x) => x.nomor == code);
-      if (p.status == OrderStatus.menunggu) {
-        updateStatus(p, OrderStatus.diproses);
-      } else if (p.status == OrderStatus.diproses) {
-        updateStatus(p, OrderStatus.siapDiambil);
+      if (p.status == OrderStatus.siapDiambil) {
+        updateStatus(p, OrderStatus.selesai);
       } else {
-        showSuccess(context, 'Pesanan ${p.nomor} sudah ${statusLabel(p.status)}');
+        showInfo(context, 'Status ${p.nomor}: ${statusLabel(p.status)}. Gunakan scan hanya untuk pengambilan (Selesai).');
       }
     } catch (_) {
       showError(context, 'Pesanan tidak ditemukan: $code');
@@ -73,19 +97,27 @@ class _KasirShellState extends State<KasirShell> {
 
   @override
   Widget build(BuildContext context) {
-    final menunggu=AppStore.pesanans.where((e)=>e.status==OrderStatus.menunggu).length;
-    final diproses=AppStore.pesanans.where((e)=>e.status==OrderStatus.diproses).length;
-    final siap=AppStore.pesanans.where((e)=>e.status==OrderStatus.siapDiambil).length;
-    final selesai=AppStore.pesanans.where((e)=>e.status==OrderStatus.selesai).length;
-    final isWide=MediaQuery.of(context).size.width>900;
-    final titles=['Pesanan','Chat','Menu','Profil'];
+    final verifikasi = AppStore.pesanans.where((e) => e.status == OrderStatus.verifikasi).length;
+    final menunggu = AppStore.pesanans.where((e) => e.status == OrderStatus.menunggu).length;
+    final diproses = AppStore.pesanans.where((e) => e.status == OrderStatus.diproses).length;
+    final siap = AppStore.pesanans.where((e) => e.status == OrderStatus.siapDiambil).length;
+    final selesai = AppStore.pesanans.where((e) => e.status == OrderStatus.selesai).length;
+    final isWide = MediaQuery.of(context).size.width > 900;
+    final titles = ['Pesanan', 'Chat', 'Menu', 'Profil'];
 
     Widget content;
-    switch(nav){
-      case 1: content=_chatPage(); break;
-      case 2: content=_menuKasirPage(); break;
-      case 3: content=_profilPage(); break;
-      default: content=_pesananPage(menunggu,diproses,siap,selesai);
+    switch (nav) {
+      case 1:
+        content = _chatPage();
+        break;
+      case 2:
+        content = _menuKasirPage();
+        break;
+      case 3:
+        content = _profilPage();
+        break;
+      default:
+        content = _pesananPage(verifikasi, menunggu, diproses, siap, selesai);
     }
 
     final rail=NavigationRail(
@@ -149,32 +181,97 @@ class _KasirShellState extends State<KasirShell> {
     );
   }
 
-  Widget _pesananPage(int menunggu,int diproses,int siap,int selesai){
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children:[
-      GridView.count(crossAxisCount: MediaQuery.of(context).size.width>700?4:2, shrinkWrap:true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing:12, crossAxisSpacing:12, childAspectRatio:1.55, children:[
-        _kStat(icon: Icons.hourglass_top_rounded, color: const Color(0xFFF59E0B), label:'Menunggu', value:'$menunggu'),
-        _kStat(icon: Icons.soup_kitchen_rounded, color: AppTheme.primary, label:'Diproses', value:'$diproses'),
-        _kStat(icon: Icons.store_rounded, color: AppTheme.success, label:'Siap Diambil', value:'$siap'),
-        _kStat(icon: Icons.check_circle_rounded, color: AppTheme.muted, label:'Selesai', value:'$selesai'),
-      ]),
-      const SizedBox(height:12),
-      Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[
-        Wrap(spacing:10, runSpacing:10, crossAxisAlignment: WrapCrossAlignment.center, children:[
-          const Text('Pesanan Masuk', style: TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(width:4),
-          SizedBox(width:300, child: TextField(decoration: const InputDecoration(hintText:'Cari nomor / nama / NIM / username', prefixIcon: Icon(Icons.search_rounded, size:18), contentPadding: EdgeInsets.symmetric(horizontal:12, vertical:10)), onChanged:(v)=> setState(()=> q=v))),
-        ]),
-        const SizedBox(height:10),
-        Wrap(spacing:8, runSpacing:8, crossAxisAlignment: WrapCrossAlignment.center, children:[
-          Text('Filter:', style: TextStyle(color: AppTheme.muted, fontSize:12)),
-          ChoiceChip(label: const Text('Semua'), selected: filter==null, onSelected: (_)=> setState(()=> filter=null)),
-          for(final s in OrderStatus.values) ChoiceChip(label: Text(statusLabel(s)), selected: filter==s, onSelected: (_)=> setState(()=> filter=s)),
-        ]),
-        const SizedBox(height:4), Text('Admin & Kasir melihat nama, NIM, username jelas. Ubah status bertahap: Menunggu → Diproses → Siap Diambil → Selesai. Chat untuk ketersediaan.', style: TextStyle(fontSize:11, color: AppTheme.muted)),
-        const SizedBox(height:12),
-        if(list.isEmpty) emptyState(icon: Icons.receipt_long_rounded, title:'Tidak ada pesanan', subtitle:'Ubah pencarian atau filter.')
-        else for(int i=0;i<list.length;i++)...[ _tile(list[i]), if(i!=list.length-1) const Divider(height:20)],
-      ]))),
+  Widget _pesananPage(int verifikasi, int menunggu, int diproses, int siap, int selesai) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      GridView.count(
+          crossAxisCount: MediaQuery.of(context).size.width > 700 ? 5 : 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 1.55,
+          children: [
+            _kStat(
+                icon: Icons.payments_rounded,
+                color: AppTheme.error,
+                label: 'Verifikasi',
+                value: '$verifikasi'),
+            _kStat(
+                icon: Icons.hourglass_top_rounded,
+                color: const Color(0xFFF59E0B),
+                label: 'Menunggu',
+                value: '$menunggu'),
+            _kStat(
+                icon: Icons.soup_kitchen_rounded,
+                color: AppTheme.primary,
+                label: 'Diproses',
+                value: '$diproses'),
+            _kStat(
+                icon: Icons.store_rounded,
+                color: AppTheme.success,
+                label: 'Siap Diambil',
+                value: '$siap'),
+            _kStat(
+                icon: Icons.check_circle_rounded,
+                color: AppTheme.muted,
+                label: 'Selesai',
+                value: '$selesai'),
+          ]),
+      const SizedBox(height: 12),
+      Card(
+          child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text('Pesanan Masuk', style: TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(width: 4),
+                      SizedBox(
+                          width: 300,
+                          child: TextField(
+                              decoration: const InputDecoration(
+                                  hintText: 'Cari nomor / nama / NIM / username',
+                                  prefixIcon: Icon(Icons.search_rounded, size: 18),
+                                  contentPadding:
+                                      EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                              onChanged: (v) => setState(() => q = v))),
+                    ]),
+                const SizedBox(height: 10),
+                Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('Filter:', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+                      ChoiceChip(
+                          label: const Text('Semua'),
+                          selected: filter == null,
+                          onSelected: (_) => setState(() => filter = null)),
+                      for (final s in OrderStatus.values)
+                        ChoiceChip(
+                            label: Text(statusLabel(s)),
+                            selected: filter == s,
+                            onSelected: (_) => setState(() => filter = s)),
+                    ]),
+                const SizedBox(height: 4),
+                Text(
+                    'Admin & Kasir melihat nama, NIM, username jelas. Ubah status bertahap: Verifikasi → Menunggu → Diproses → Siap Diambil → Selesai.',
+                    style: TextStyle(fontSize: 11, color: AppTheme.muted)),
+                const SizedBox(height: 12),
+                if (list.isEmpty)
+                  emptyState(
+                      icon: Icons.receipt_long_rounded,
+                      title: 'Tidak ada pesanan',
+                      subtitle: 'Ubah pencarian atau filter.')
+                else
+                  for (int i = 0; i < list.length; i++) ...[
+                    _tile(list[i]),
+                    if (i != list.length - 1) const Divider(height: 20)
+                  ],
+              ]))),
     ]);
   }
 
@@ -255,38 +352,151 @@ class _KasirShellState extends State<KasirShell> {
     ]);
   }
 
-  Widget _tile(Pesanan p){
-    final me=AppStore.currentUser!.id; final unread=AppStore.unreadFor(p.id, me);
-    final can1=p.status==OrderStatus.menunggu, can2=p.status==OrderStatus.diproses, can3=p.status==OrderStatus.siapDiambil;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children:[
-      Row(children:[
-        Container(width:40,height:40, decoration: BoxDecoration(color: AppTheme.primarySoft, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.receipt_rounded, color: AppTheme.primary, size:18)),
-        const SizedBox(width:12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[
-          Wrap(spacing:6, crossAxisAlignment: WrapCrossAlignment.center, children:[Text(p.nomor, style: const TextStyle(fontWeight: FontWeight.w800, fontSize:13)), badgeStatus(statusLabel(p.status)), if(unread>0) Container(padding: const EdgeInsets.symmetric(horizontal:6,vertical:2), decoration: BoxDecoration(color: AppTheme.error, borderRadius: BorderRadius.circular(999)), child: Text('$unread chat', style: const TextStyle(color: Colors.white, fontSize:10, fontWeight: FontWeight.w800)))]),
-          Text('${p.customerNama} • ${p.nim} • ${p.username} • ${_fmt(p.waktu)} • ${rupiah(p.total)}', style: TextStyle(fontSize:11, color: AppTheme.muted), maxLines:1, overflow: TextOverflow.ellipsis),
-          Text(p.items.map((e)=>'${e.nama} x${e.qty} ${rupiah(e.harga)}→${rupiah(e.subtotal)}').join(', '), maxLines:1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize:11.5, color: AppTheme.muted)),
+  Widget _tile(Pesanan p) {
+    final me = AppStore.currentUser!.id;
+    final unread = AppStore.unreadFor(p.id, me);
+    final canVerif = p.status == OrderStatus.verifikasi;
+    final can1 = p.status == OrderStatus.menunggu;
+    final can2 = p.status == OrderStatus.diproses;
+    final can3 = p.status == OrderStatus.siapDiambil;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(
+            width: 40,
+            height: 40,
+            decoration:
+                BoxDecoration(color: AppTheme.primarySoft, borderRadius: BorderRadius.circular(10)),
+            child: const Icon(Icons.receipt_rounded, color: AppTheme.primary, size: 18)),
+        const SizedBox(width: 12),
+        Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(p.nomor, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            badgeStatus(statusLabel(p.status)),
+            if (unread > 0)
+              Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                      color: AppTheme.error, borderRadius: BorderRadius.circular(999)),
+                  child: Text('$unread chat',
+                      style: const TextStyle(
+                          color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)))
+          ]),
+          Text(
+              '${p.customerNama} • ${p.nim} • ${p.username} • ${_fmt(p.waktu)} • ${rupiah(p.total)}',
+              style: TextStyle(fontSize: 11, color: AppTheme.muted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+          Text(p.items.map((e) => '${e.nama} x${e.qty} ${rupiah(e.harga)}→${rupiah(e.subtotal)}').join(', '),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: AppTheme.muted)),
         ])),
       ]),
-      const SizedBox(height:6),
-      Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: AppTheme.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppTheme.line)), child: Column(children:[
-        for(final it in p.items) Padding(padding: const EdgeInsets.only(bottom:2), child: Row(children:[Expanded(child: Text(it.nama, style: const TextStyle(fontSize:11.5, fontWeight: FontWeight.w600))), Text('x${it.qty}', style: TextStyle(fontSize:11, color: AppTheme.muted)), const SizedBox(width:6), SizedBox(width:70, child: Text(rupiah(it.harga), textAlign: TextAlign.right, style: TextStyle(fontSize:11, color: AppTheme.muted))), const SizedBox(width:6), SizedBox(width:80, child: Text(rupiah(it.subtotal), textAlign: TextAlign.right, style: const TextStyle(fontSize:11.5, fontWeight: FontWeight.w800)))])),
-        const Divider(height:8), Row(children:[const Text('Total', style: TextStyle(fontWeight: FontWeight.w800, fontSize:11)), const Spacer(), Text(rupiah(p.total), style: const TextStyle(fontWeight: FontWeight.w900, fontSize:12, color: AppTheme.primary))]),
-      ])),
-      const SizedBox(height:8),
-      Row(children: List.generate(4,(i){
-        final steps=[OrderStatus.menunggu,OrderStatus.diproses,OrderStatus.siapDiambil,OrderStatus.selesai]; final cur=steps.indexOf(p.status); final done=i<=cur;
-        return Expanded(child: Row(children:[Container(width:18,height:18, decoration: BoxDecoration(color: done? AppTheme.primary: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: done? AppTheme.primary: AppTheme.line)), child: Icon(done? Icons.check_rounded: Icons.circle_rounded, size:10, color: done? Colors.white: AppTheme.line)), if(i!=3) Expanded(child: Container(height:2, color: i<cur? AppTheme.primary: AppTheme.line))]));
+      const SizedBox(height: 6),
+      Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+              color: AppTheme.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppTheme.line)),
+          child: Column(children: [
+            for (final it in p.items)
+              Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(children: [
+                    Expanded(
+                        child: Text(it.nama,
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600))),
+                    Text('x${it.qty}', style: TextStyle(fontSize: 11, color: AppTheme.muted)),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                        width: 70,
+                        child: Text(rupiah(it.harga),
+                            textAlign: TextAlign.right,
+                            style: TextStyle(fontSize: 11, color: AppTheme.muted))),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                        width: 80,
+                        child: Text(rupiah(it.subtotal),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)))
+                  ])),
+            const Divider(height: 8),
+            Row(children: [
+              const Text('Total', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
+              const Spacer(),
+              Text(rupiah(p.total),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900, fontSize: 12, color: AppTheme.primary))
+            ]),
+          ])),
+      const SizedBox(height: 8),
+      Row(
+          children: List.generate(5, (i) {
+        final steps = [
+          OrderStatus.verifikasi,
+          OrderStatus.menunggu,
+          OrderStatus.diproses,
+          OrderStatus.siapDiambil,
+          OrderStatus.selesai
+        ];
+        final cur = steps.indexOf(p.status);
+        final done = i <= cur;
+        return Expanded(
+            child: Row(children: [
+          Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                  color: done ? AppTheme.primary : Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: done ? AppTheme.primary : AppTheme.line)),
+              child: Icon(done ? Icons.check_rounded : Icons.circle_rounded,
+                  size: 10, color: done ? Colors.white : AppTheme.line)),
+          if (i != 4)
+            Expanded(child: Container(height: 2, color: i < cur ? AppTheme.primary : AppTheme.line))
+        ]));
       })),
-      const SizedBox(height:8),
-      Wrap(spacing:8, runSpacing:8, children:[
-        FilledButton.icon(onPressed: ()=> Navigator.push(context, MaterialPageRoute(builder:(_)=> OrderDetailPage(pesanan: p))), icon: const Icon(Icons.visibility_rounded, size:16), label: const Text('Detail', style: TextStyle(fontSize:12))),
-        FilledButton.icon(onPressed: ()=> Navigator.push(context, MaterialPageRoute(builder:(_)=> ReceiptPage(pesanan: p))), style: FilledButton.styleFrom(backgroundColor: AppTheme.ink), icon: const Icon(Icons.print_rounded, size:16), label: const Text('Struk', style: TextStyle(fontSize:12))),
-        OutlinedButton.icon(onPressed: ()=> openChat(context, pesananId: p.id, nomor: p.nomor).then((_)=> setState((){})), icon: Badge(label: Text('$unread'), isLabelVisible: unread>0, child: const Icon(Icons.chat_bubble_rounded, size:16)), label: Text(unread>0? 'Chat ($unread)':'Chat', style: const TextStyle(fontSize:12))),
-        if(can1) FilledButton(onPressed: ()=> updateStatus(p, OrderStatus.diproses), child: const Text('→ Diproses', style: TextStyle(fontSize:12))),
-        if(can2) FilledButton(onPressed: ()=> updateStatus(p, OrderStatus.siapDiambil), style: FilledButton.styleFrom(backgroundColor: AppTheme.success), child: const Text('→ Siap Diambil', style: TextStyle(fontSize:12))),
-        if(can3) FilledButton(onPressed: ()=> updateStatus(p, OrderStatus.selesai), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF334155)), child: const Text('✓ Selesai', style: TextStyle(fontSize:12))),
-        if(p.status==OrderStatus.selesai) const Chip(label: Text('Selesai', style: TextStyle(fontSize:11, fontWeight: FontWeight.w700))),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        FilledButton.icon(
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => OrderDetailPage(pesanan: p))),
+            icon: const Icon(Icons.visibility_rounded, size: 16),
+            label: const Text('Detail', style: TextStyle(fontSize: 12))),
+        FilledButton.icon(
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => ReceiptPage(pesanan: p))),
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.ink),
+            icon: const Icon(Icons.print_rounded, size: 16),
+            label: const Text('Struk', style: TextStyle(fontSize: 12))),
+        OutlinedButton.icon(
+            onPressed: () => openChat(context, pesananId: p.id, nomor: p.nomor)
+                .then((_) => setState(() {})),
+            icon: Badge(
+                label: Text('$unread'),
+                isLabelVisible: unread > 0,
+                child: const Icon(Icons.chat_bubble_rounded, size: 16)),
+            label: Text(unread > 0 ? 'Chat ($unread)' : 'Chat',
+                style: const TextStyle(fontSize: 12))),
+        if (canVerif)
+          FilledButton(
+              onPressed: () => updateStatus(p, OrderStatus.menunggu),
+              style: FilledButton.styleFrom(backgroundColor: AppTheme.error),
+              child: const Text('✓ Verifikasi Bayar', style: TextStyle(fontSize: 12))),
+        if (can1)
+          FilledButton(
+              onPressed: () => updateStatus(p, OrderStatus.diproses),
+              child: const Text('→ Diproses', style: TextStyle(fontSize: 12))),
+        if (can2)
+          FilledButton(
+              onPressed: () => updateStatus(p, OrderStatus.siapDiambil),
+              style: FilledButton.styleFrom(backgroundColor: AppTheme.success),
+              child: const Text('→ Siap Diambil', style: TextStyle(fontSize: 12))),
+        if (can3)
+          FilledButton(
+              onPressed: () => updateStatus(p, OrderStatus.selesai),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF334155)),
+              child: const Text('✓ Selesai', style: TextStyle(fontSize: 12))),
+        if (p.status == OrderStatus.selesai)
+          const Chip(label: Text('Selesai', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
       ]),
     ]);
   }

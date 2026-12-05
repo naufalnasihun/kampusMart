@@ -20,6 +20,15 @@ class _ChatSheetState extends State<ChatSheet> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
     AppStore.markRead(widget.pesananId, AppStore.currentUser!.id);
+    AppStore.joinOrderRoom(widget.pesananId);
+    AppStore.chatVersion.addListener(_onChatChanged);
+  }
+
+  void _onChatChanged() {
+    if (mounted) {
+      setState(() {});
+      WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
+    }
   }
 
   void _jump() {
@@ -28,7 +37,12 @@ class _ChatSheetState extends State<ChatSheet> {
   }
 
   @override
-  void dispose() { ctrl.dispose(); scroll.dispose(); super.dispose(); }
+  void dispose() {
+    AppStore.chatVersion.removeListener(_onChatChanged);
+    ctrl.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
 
   void send() {
     final t = ctrl.text.trim();

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
+import '../app_store.dart';
 
 void showSuccess(BuildContext c, String msg) {
   ScaffoldMessenger.of(c).showSnackBar(SnackBar(
@@ -16,6 +17,42 @@ void showError(BuildContext c, String msg) {
     backgroundColor: AppTheme.error,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     content: Row(children: [const Icon(Icons.error_rounded, color: Colors.white, size: 20), const SizedBox(width: 10), Expanded(child: Text(msg, style: const TextStyle(color: Colors.white)))]),
+  ));
+}
+
+/// Snackbar hijau khusus saat menu ditambahkan ke keranjang.
+/// Menampilkan jumlah item & total belanja, dan bisa diklik untuk langsung ke tab Keranjang.
+void showCartAdded(BuildContext c, String itemName) {
+  final count = AppStore.cart.fold<int>(0, (s, ci) => s + ci.qty);
+  final total = AppStore.cart.fold<int>(0, (s, ci) => s + ci.menu.harga * ci.qty);
+  ScaffoldMessenger.of(c).showSnackBar(SnackBar(
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: AppTheme.success,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    duration: const Duration(seconds: 4),
+    content: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => AppStore.customerTab.value = 3,
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '$itemName ditambahkan • $count item • ${rupiah(total)}',
+              style: const TextStyle(color: Colors.white, fontSize: 13.5),
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
+        ],
+      ),
+    ),
+    action: SnackBarAction(
+      label: 'Keranjang',
+      textColor: Colors.white,
+      onPressed: () => AppStore.customerTab.value = 3,
+    ),
   ));
 }
 

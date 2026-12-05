@@ -106,3 +106,78 @@ class _NotifItem {
   final DateTime waktu;
   const _NotifItem({required this.icon, required this.color, required this.title, required this.subtitle, required this.waktu});
 }
+
+/// Bottom sheet yang menampilkan notifikasi in-app dari [AppStore]
+/// (perubahan status pesanan, pesanan baru, dll.) untuk admin/kasir.
+class AdminNotifikasiSheet extends StatelessWidget {
+  const AdminNotifikasiSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final me = AppStore.currentUser;
+    final notifs = me == null ? <Map<String, dynamic>>[] : AppStore.notificationsFor(me.id);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Notifikasi', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+          const SizedBox(height: 4),
+          Text(
+            'Pemberitahuan pesanan baru dan perubahan status.',
+            style: TextStyle(fontSize: 12, color: AppTheme.muted),
+          ),
+          const SizedBox(height: 12),
+          if (notifs.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: emptyState(
+                icon: Icons.notifications_none_rounded,
+                title: 'Tidak ada notifikasi',
+                subtitle: 'Notifikasi pesanan baru akan muncul di sini.',
+              ),
+            )
+          else
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: notifs.length,
+                itemBuilder: (ctx, i) {
+                  final n = notifs[i];
+                  final waktu = DateTime.tryParse(n['waktu']?.toString() ?? '');
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(vertical: 2),
+                    leading: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppTheme.primarySoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.notifications_none_rounded, color: AppTheme.primary, size: 18),
+                    ),
+                    title: Text(
+                      n['title']?.toString() ?? '',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                    ),
+                    subtitle: Text(
+                      n['body']?.toString() ?? '',
+                      style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                    ),
+                    trailing: waktu != null
+                        ? Text(
+                            '${waktu.day.toString().padLeft(2, '0')}/${waktu.month.toString().padLeft(2, '0')} ${waktu.hour.toString().padLeft(2, '0')}:${waktu.minute.toString().padLeft(2, '0')}',
+                            style: TextStyle(fontSize: 10, color: AppTheme.muted),
+                          )
+                        : null,
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

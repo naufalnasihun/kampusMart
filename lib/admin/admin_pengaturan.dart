@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
 import '../core/theme_controller.dart';
+import '../app_store.dart';
 
 class AdminPengaturan extends StatefulWidget {
   const AdminPengaturan({super.key});
@@ -11,16 +12,38 @@ class AdminPengaturan extends StatefulWidget {
 }
 
 class _AdminPengaturanState extends State<AdminPengaturan> {
-  final _namaKantin = TextEditingController(text: 'Nongkrongin Univ');
-  final _jamBuka = TextEditingController(text: '08:00');
-  final _jamTutup = TextEditingController(text: '21:00');
-  final _alamat = TextEditingController(text: 'Jl. Adisucipto No. 1, Kampus UNHASY');
-  final _deskripsi = TextEditingController(
-    text: 'Kantin kampus yang menyediakan makanan dan minuman segar untuk mahasiswa.',
-  );
+  late final TextEditingController _namaKantin;
+  late final TextEditingController _jamBuka;
+  late final TextEditingController _jamTutup;
+  late final TextEditingController _alamat;
+  late final TextEditingController _deskripsi;
 
   bool _terimaOnline = true;
   bool _tampilMenuHabis = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _namaKantin = TextEditingController(text: AppStore.namaKantin);
+    _jamBuka = TextEditingController(text: AppStore.jamBuka);
+    _jamTutup = TextEditingController(text: AppStore.jamTutup);
+    _alamat = TextEditingController(text: AppStore.alamatKantin);
+    _deskripsi = TextEditingController(text: AppStore.deskripsiKantin);
+    _terimaOnline = AppStore.tokoBuka;
+    _tampilMenuHabis = AppStore.tampilMenuHabis;
+  }
+
+  void _simpan() {
+    AppStore.setJamOperasional(_jamBuka.text.trim(), _jamTutup.text.trim());
+    AppStore.setTokoBuka(_terimaOnline);
+    AppStore.setTampilMenuHabis(_tampilMenuHabis);
+    AppStore.setInfoKantin(
+      nama: _namaKantin.text.trim(),
+      alamat: _alamat.text.trim(),
+      deskripsi: _deskripsi.text.trim(),
+    );
+    showSuccess(context, 'Pengaturan disimpan.');
+  }
 
   @override
   void dispose() {
@@ -106,7 +129,7 @@ class _AdminPengaturanState extends State<AdminPengaturan> {
         Align(
           alignment: Alignment.centerRight,
           child: FilledButton.icon(
-            onPressed: () => showSuccess(context, 'Pengaturan disimpan.'),
+            onPressed: _simpan,
             icon: const Icon(Icons.save_rounded, size: 18),
             label: const Text('Simpan Pengaturan'),
           ),

@@ -19,6 +19,7 @@ import 'admin_notifikasi.dart';
 import 'admin_aktivitas_sistem.dart';
 import 'admin_pengaturan.dart';
 import 'admin_bantuan.dart';
+import 'admin_voucher.dart';
 
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key});
@@ -33,6 +34,24 @@ class _AdminShellState extends State<AdminShell> {
 
   // Main navigation titles
   final List<String> _titles = ['Dashboard', 'Pesanan', 'Menu', 'Pengguna', 'Akun'];
+
+  int get _unreadNotif {
+    final me = AppStore.currentUser;
+    return me == null ? 0 : AppStore.unreadNotifications(me.id);
+  }
+
+  void _openNotifications() {
+    final me = AppStore.currentUser;
+    if (me == null) return;
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => const AdminNotifikasiSheet(),
+    ).then((_) {
+      AppStore.markNotificationsRead(me.id);
+      if (mounted) setState(() {});
+    });
+  }
 
   void _openDrawerPage(Widget page, String title) {
     Navigator.pop(context);
@@ -158,6 +177,11 @@ class _AdminShellState extends State<AdminShell> {
             leading: const Icon(Icons.people_rounded, color: AppTheme.primary),
             title: const Text('Pengguna'),
             onTap: () => _openDrawerPage(const AdminUsers(), 'Pengguna'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.local_offer_rounded, color: AppTheme.primary),
+            title: const Text('Voucher & Diskon'),
+            onTap: () => _openDrawerPage(const AdminVoucher(), 'Voucher & Diskon'),
           ),
           ListTile(
             leading: const Icon(Icons.admin_panel_settings_rounded, color: AppTheme.primary),
@@ -308,6 +332,15 @@ class _AdminShellState extends State<AdminShell> {
                     style: TextStyle(fontSize: 11, color: AppTheme.muted),
                   ),
                 ],
+              ),
+            ),
+            IconButton(
+              onPressed: _openNotifications,
+              tooltip: 'Notifikasi',
+              icon: Badge(
+                label: Text('$_unreadNotif'),
+                isLabelVisible: _unreadNotif > 0,
+                child: const Icon(Icons.notifications_none_rounded),
               ),
             ),
             IconButton(

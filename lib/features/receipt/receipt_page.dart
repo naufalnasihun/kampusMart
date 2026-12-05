@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/ui.dart';
 import '../../app_models.dart';
@@ -20,6 +23,15 @@ class ReceiptPage extends StatelessWidget {
         title: const Text('Struk Pesanan', style: TextStyle(fontWeight: FontWeight.w800)),
         leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.pop(context)),
         actions: [
+          // Tombol Download PDF
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              tooltip: 'Download PDF',
+              onPressed: _downloadPdf,
+              icon: const Icon(Icons.picture_as_pdf_rounded, color: AppTheme.error),
+            ),
+          ),
           // Tombol Cetak Struk — disembunyikan di @media print (html)
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -225,42 +237,228 @@ class ReceiptPage extends StatelessWidget {
     ]);
   }
 
-  void _print(BuildContext context) {
-    // Flutter web: window.print() via dialog — struk sudah bersih tanpa sidebar/navbar
-    // Di mobile/desktop native, tampilkan dialog instruksi
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(children: [Icon(Icons.print_rounded, color: AppTheme.primary), SizedBox(width: 8), Text('Cetak Struk', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))]),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Struk ${pesanan.nomor} siap dicetak.', style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Text('• Di Chrome/Edge: tekan Ctrl+P → pilih printer thermal 58/80mm atau Save as PDF → cetak.\n• Tombol, AppBar, dan sidebar tidak akan tercetak (layout @media print).\n• Kertas thermal: potong sesuai garis struk.\n• Pembayaran tunai di kantin.', style: TextStyle(fontSize: 12.5, color: AppTheme.muted, height: 1.4)),
-          const SizedBox(height: 12),
-          Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: AppTheme.primarySoft, borderRadius: BorderRadius.circular(10)), child: Row(children: [
-            const Icon(Icons.lightbulb_rounded, size: 16, color: AppTheme.primary),
-            const SizedBox(width: 8),
-            Expanded(child: Text('Laravel: endpoint GET /api/orders/${pesanan.id}/receipt → JSON sama. Cetak via window.print() di Flutter web.', style: TextStyle(fontSize: 11, color: AppTheme.ink))),
-          ])),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Tutup')),
-          FilledButton(onPressed: () {
-            Navigator.pop(context);
-            // Web: trigger browser print — halaman struk sudah minimalis
-            // ignore: avoid_print
-            // Di web, user bisa Ctrl+P; di sini beri feedback
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              behavior: SnackBarBehavior.floating,
-              backgroundColor: AppTheme.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              content: const Text('Gunakan Ctrl+P (Windows) / Cmd+P (Mac) untuk cetak. Pilih printer thermal.'),
-            ));
-          }, child: const Text('Mengerti')),
-        ],
+  /// Generate & download bukti transaksi sebagai PDF.
+  Future<void> _downloadPdf() async {
+    final p = pesanan;
+    final doc = pw.Document();
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(32),
+        build: (pw.Context context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              // Header
+              pw.Container(
+                padding: const pw.EdgeInsets.all(16),
+                decoration: pw.BoxDecoration(
+                  color: PdfColor.fromHex('1D4ED8'),
+                  borderRadius: pw.BorderRadius.circular(12),
+                ),
+                child: pw.Row(
+                  children: [
+                    pw.Icon(pw.IconData(0xe150), size: 28, color: PdfColors.white), // receipt icon
+                    pw.SizedBox(width: 12),
+                    pw.Expanded(
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text('Nongkrongin Univ', style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                          pw.Text('Kantin Kampus • Pesan • Ambil', style: pw.TextStyle(fontSize: 10, color: PdfColors.grey300)),
+                        ],
+                      ),
+                    ),
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.end,
+                      children: [
+                        pw.Text('BUKTI TRANSAKSI', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.amber)),
+                        pw.Text(p.nomor, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 16),
+              // Info pesanan
+              pw.Row(
+                children: [
+                  pw.Expanded(child: _pdfField('Nomor Pesanan', p.nomor, bold: true)),
+                  pw.Expanded(child: _pdfField('Tanggal & Waktu', _fmtFull(p.waktu))),
+                ],
+              ),
+              pw.SizedBox(height: 12),
+              pw.Row(
+                children: [
+                  pw.Expanded(child: _pdfField('Status', statusLabel(p.status))),
+                  pw.Expanded(child: _pdfField('Metode Bayar', p.metodeBayar ?? '-')),
+                ],
+              ),
+              pw.SizedBox(height: 16),
+              // Identitas mahasiswa
+              pw.Container(
+                padding: const pw.EdgeInsets.all(12),
+                decoration: pw.BoxDecoration(color: PdfColors.grey100, borderRadius: pw.BorderRadius.circular(8)),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('Identitas Mahasiswa', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                    pw.SizedBox(height: 8),
+                    _pdfField('Nama', p.customerNama),
+                    pw.SizedBox(height: 4),
+                    _pdfField('NIM', p.nim),
+                    pw.SizedBox(height: 4),
+                    _pdfField('Username/Email', p.username),
+                    if (p.kelas != null) ...[pw.SizedBox(height: 4), _pdfField('Kelas', p.kelas!)],
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 16),
+              // Tabel item
+              pw.Text('Rincian Pesanan', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 8),
+              pw.Table(
+                border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+                columnWidths: {
+                  0: const pw.FlexColumnWidth(5),
+                  1: const pw.FlexColumnWidth(1.2),
+                  2: const pw.FlexColumnWidth(2),
+                  3: const pw.FlexColumnWidth(2.5),
+                },
+                children: [
+                  pw.TableRow(
+                    decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                    children: [
+                      _pdfCell('Menu', bold: true),
+                      _pdfCell('Jml', bold: true, align: pw.Alignment.center),
+                      _pdfCell('Harga', bold: true, align: pw.Alignment.centerRight),
+                      _pdfCell('Subtotal', bold: true, align: pw.Alignment.centerRight),
+                    ],
+                  ),
+                  for (final it in p.items)
+                    pw.TableRow(
+                      children: [
+                        _pdfCell(it.nama),
+                        _pdfCell('x${it.qty}', align: pw.Alignment.center),
+                        _pdfCell(rupiah(it.harga), align: pw.Alignment.centerRight),
+                        _pdfCell(rupiah(it.subtotal), align: pw.Alignment.centerRight, bold: true),
+                      ],
+                    ),
+                ],
+              ),
+              pw.SizedBox(height: 12),
+              // Total
+              pw.Container(
+                padding: const pw.EdgeInsets.all(14),
+                decoration: pw.BoxDecoration(color: PdfColor.fromHex('EFF6FF'), borderRadius: pw.BorderRadius.circular(10)),
+                child: pw.Row(
+                  children: [
+                    pw.Text('TOTAL', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                    pw.Spacer(),
+                    pw.Text(rupiah(p.total), style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('1D4ED8'))),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 16),
+              pw.Text('Pembayaran dilakukan langsung di kantin saat pengambilan pesanan.', style: pw.TextStyle(fontSize: 10, color: PdfColors.grey600)),
+              pw.Spacer(),
+              pw.Divider(),
+              pw.SizedBox(height: 8),
+              pw.Text('Terima kasih sudah memesan di Nongkrongin Univ', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 10, color: PdfColors.grey500)),
+              pw.Text('Struk ini sah untuk pengambilan di kantin • ${p.nomor}', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 9, color: PdfColors.grey500)),
+            ],
+          );
+        },
       ),
     );
+
+    final filename = 'struk-${p.nomor.replaceAll('/', '-')}.pdf';
+    await Printing.layoutPdf(onLayout: (PdfPageFormat format) async => doc.save(), name: filename);
+  }
+
+  pw.Widget _pdfField(String label, String value, {bool bold = false}) {
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.SizedBox(width: 90, child: pw.Text(label, style: pw.TextStyle(fontSize: 10, color: PdfColors.grey500))),
+        pw.Text(': ', style: pw.TextStyle(fontSize: 10, color: PdfColors.grey500)),
+        pw.Expanded(child: pw.Text(value, style: pw.TextStyle(fontSize: 11, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal))),
+      ],
+    );
+  }
+
+  pw.Widget _pdfCell(String text, {bool bold = false, pw.Alignment? align}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: pw.Align(
+        alignment: align ?? pw.Alignment.centerLeft,
+        child: pw.Text(text, style: pw.TextStyle(fontSize: 9, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+      ),
+    );
+  }
+
+  void _print(BuildContext context) {
+    // Cetak langsung struk ke printer yang dipilih user (web/mobile/desktop).
+    _doPrint();
+  }
+
+  /// Generate PDF struk lalu kirim ke printer via dialog cetak sistem.
+  Future<void> _doPrint() async {
+    final p = pesanan;
+    final doc = pw.Document();
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat(80 * PdfPageFormat.mm, double.infinity, marginAll: 4 * PdfPageFormat.mm),
+        build: (pw.Context context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              pw.Center(child: pw.Text('NONGKRONGIN UNIV', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold))),
+              pw.Center(child: pw.Text('Kantin Kampus', style: pw.TextStyle(fontSize: 9))),
+              pw.SizedBox(height: 6),
+              pw.Divider(thickness: 1),
+              pw.SizedBox(height: 4),
+              pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+                pw.Text('No: ${p.nomor}', style: pw.TextStyle(fontSize: 9)),
+                pw.Text(_fmtShort(p.waktu), style: pw.TextStyle(fontSize: 9)),
+              ]),
+              pw.SizedBox(height: 2),
+              pw.Text('Pelanggan: ${p.customerNama}', style: pw.TextStyle(fontSize: 9)),
+              pw.Text('NIM: ${p.nim}', style: pw.TextStyle(fontSize: 9)),
+              pw.SizedBox(height: 4),
+              pw.Divider(thickness: 1),
+              pw.SizedBox(height: 4),
+              for (final it in p.items)
+                pw.Row(children: [
+                  pw.Expanded(child: pw.Text(it.nama, style: pw.TextStyle(fontSize: 9))),
+                  pw.Text(' x${it.qty}', style: pw.TextStyle(fontSize: 9)),
+                  pw.SizedBox(width: 8),
+                  pw.Text(rupiah(it.subtotal), style: pw.TextStyle(fontSize: 9), textAlign: pw.TextAlign.right),
+                ]),
+              pw.SizedBox(height: 4),
+              pw.Divider(thickness: 1),
+              pw.SizedBox(height: 4),
+              pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+                pw.Text('TOTAL', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                pw.Text(rupiah(p.total), style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+              ]),
+              pw.SizedBox(height: 6),
+              pw.Center(child: pw.Text(statusLabel(p.status), style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
+              pw.SizedBox(height: 4),
+              pw.Center(child: pw.Text('Metode: ${p.metodeBayar ?? 'Tunai'}', style: pw.TextStyle(fontSize: 8))),
+              pw.SizedBox(height: 8),
+              pw.Center(child: pw.Text('Terima kasih 🙏', style: pw.TextStyle(fontSize: 9))),
+              pw.Center(child: pw.Text('Simpan struk ini untuk pengambilan.', style: pw.TextStyle(fontSize: 8))),
+            ],
+          );
+        },
+      ),
+    );
+
+    final filename = 'struk-${p.nomor.replaceAll('/', '-')}.pdf';
+    await Printing.layoutPdf(onLayout: (PdfPageFormat format) async => doc.save(), name: filename);
   }
 }
 
@@ -268,4 +466,9 @@ String _fmtFull(DateTime d) {
   String two(int n) => n.toString().padLeft(2, '0');
   const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   return '${two(d.day)} ${bulan[d.month - 1]} ${d.year}, ${two(d.hour)}:${two(d.minute)} WIB';
+}
+
+String _fmtShort(DateTime d) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
 }

@@ -16,6 +16,9 @@ class RoleScaffold extends StatefulWidget {
   final int initialIndex;
   final int? unreadIndex; // index nav yang ada badge unread
 
+  /// Notifier opsional untuk mengubah tab aktif dari luar (mis. dari snackbar).
+  final ValueNotifier<int>? tabIndex;
+
   final bool showBottomNav;
   final Color? bottomNavColor;
   final Color? bottomNavSelectedColor;
@@ -35,6 +38,7 @@ class RoleScaffold extends StatefulWidget {
     this.bottomNavColor,
     this.bottomNavSelectedColor,
     this.bottomNavUnselectedColor,
+    this.tabIndex,
   });
 
   @override
@@ -44,6 +48,32 @@ class RoleScaffold extends StatefulWidget {
 class _RoleScaffoldState extends State<RoleScaffold> {
   late int nav = widget.initialIndex;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.tabIndex?.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    final idx = widget.tabIndex?.value;
+    if (idx != null && idx != nav && mounted) setState(() => nav = idx);
+  }
+
+  /// Pindah ke tab [i] (dipakai oleh rail/drawer/bottom nav) dan sinkronkan notifier.
+  void _goTo(int i) {
+    if (!mounted) return;
+    setState(() => nav = i);
+    if (widget.tabIndex != null && widget.tabIndex!.value != i) {
+      widget.tabIndex!.value = i;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.tabIndex?.removeListener(_onTabChanged);
+    super.dispose();
+  }
 
   int get unreadAll {
     // placeholder — shell bisa override melalui headerActions
@@ -78,7 +108,7 @@ class _RoleScaffoldState extends State<RoleScaffold> {
 
     final rail = NavigationRail(
       selectedIndex: nav,
-      onDestinationSelected: (i) => setState(() => nav = i),
+      onDestinationSelected: _goTo,
       extended: true,
       backgroundColor: AppTheme.surface,
       destinations: List.generate(titles.length, (i) => NavigationRailDestination(
@@ -126,7 +156,7 @@ class _RoleScaffoldState extends State<RoleScaffold> {
                     selected: nav == i,
                     leading: Icon(icons[i]),
                     title: Text(titles[i]),
-                    onTap: () { setState(() => nav = i); Navigator.pop(context); },
+                    onTap: () { _goTo(i); Navigator.pop(context); },
                   ),
                 const Divider(),
                 ListTile(
@@ -175,7 +205,7 @@ class _RoleScaffoldState extends State<RoleScaffold> {
               unselectedItemColor: widget.bottomNavUnselectedColor ?? AppTheme.muted,
               type: BottomNavigationBarType.fixed,
               currentIndex: nav,
-              onTap: (i) => setState(() => nav = i),
+              onTap: _goTo,
               items: List.generate(titles.length, (i) => BottomNavigationBarItem(
                 icon: Icon(icons[i]),
                 label: titles[i],

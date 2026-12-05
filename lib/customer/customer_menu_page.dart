@@ -1,9 +1,41 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
 import '../app_store.dart';
 import '../app_models.dart';
 import 'menu_detail_page.dart';
+
+/// Widget gambar menu yang mendukung URL jaringan & base64 data URL.
+Widget menuImage(MenuItem m, {double? height}) {
+  final foto = m.fotoUrl;
+  final isData = foto != null && foto.startsWith('data:');
+  if (foto == null || foto.isEmpty) {
+    return foodPlaceholder(m.kategori == 'Minuman' ? Icons.local_cafe_rounded : Icons.restaurant_rounded);
+  }
+  if (isData) {
+    return Image.memory(base64Decode(foto.split(',')[1]), fit: BoxFit.cover, errorBuilder: (_, _, _) => foodPlaceholder(Icons.restaurant_rounded));
+  }
+  return CachedNetworkImage(
+    imageUrl: foto,
+    fit: BoxFit.cover,
+    errorWidget: (_, _, _) => foodPlaceholder(m.kategori == 'Minuman' ? Icons.local_cafe_rounded : Icons.restaurant_rounded),
+  );
+}
+
+/// Bintang rating kecil.
+Widget ratingStars(double rating, {int count = 0, double size = 12}) {
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(Icons.star_rounded, color: Colors.amber, size: size),
+      const SizedBox(width: 2),
+      Text(rating.toStringAsFixed(1), style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+      if (count > 0) Text(' ($count)', style: TextStyle(fontSize: size - 1, color: AppTheme.muted)),
+    ],
+  );
+}
 
 /// Halaman menu khusus customer — lihat & tambah ke keranjang (tanpa aksi admin).
 class CustomerMenuPage extends StatefulWidget {
@@ -43,7 +75,7 @@ class _CustomerMenuPageState extends State<CustomerMenuPage> {
       return;
     }
     AppStore.addToCart(m);
-    showSuccess(context, '${m.nama} ditambahkan ke keranjang.');
+    showCartAdded(context, m.nama);
   }
 
   @override
@@ -101,16 +133,38 @@ class _CustomerMenuPageState extends State<CustomerMenuPage> {
 
   Widget _menuCard(MenuItem m) {
     final available = m.tersedia && m.stok > 0;
+    final me = AppStore.currentUser;
+    final isFav = me != null && AppStore.isFavorite(me.id, m.id);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MenuDetailPage(menu: m))),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MenuDetailPage(menu: m))).then((_) => setState(() {})),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: foodPlaceholder(
-                m.kategori == 'Minuman' ? Icons.local_cafe_rounded : Icons.restaurant_rounded,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  menuImage(m),
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: GestureDetector(
+                      onTap: () {
+                        if (me != null) {
+                          AppStore.toggleFavorite(me.id, m.id);
+                          setState(() {});
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), shape: BoxShape.circle),
+                        child: Icon(isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: isFav ? AppTheme.error : AppTheme.muted, size: 16),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             Padding(
@@ -120,13 +174,15 @@ class _CustomerMenuPageState extends State<CustomerMenuPage> {
                 children: [
                   Text(m.nama, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                   const SizedBox(height: 2),
+                  if (m.rating > 0) ratingStars(m.rating, count: m.ratingCount) else const SizedBox.shrink(),
+                  const SizedBox(height: 2),
                   Text(rupiah(m.harga), style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w800, fontSize: 13)),
                   const SizedBox(height: 4),
                   Row(
                     children: [
                       Expanded(
                         child: Text(
-                          available ? 'Tersedia' : 'Habis',
+                          available ? 'Stok: ${m.stok}' : 'Habis',
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: available ? AppTheme.success : AppTheme.error),
                         ),
                       ),

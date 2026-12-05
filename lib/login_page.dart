@@ -61,16 +61,24 @@ class _LoginPageState extends State<LoginPage> {
     final isDesktop = MediaQuery.of(context).size.width > 900;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    Widget brandRow() {
-      return Row(children: [
-        Container(width: 42, height: 42, decoration: BoxDecoration(color: AppTheme.primary, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.restaurant_rounded, color: Colors.white, size: 22)),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Nongkrongin Univ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: AppTheme.ink, letterSpacing: -0.2)),
-          const SizedBox(height: 2),
-          Text('Kantin Kampus • Pesan • Ambil', style: TextStyle(fontSize: 11, color: AppTheme.muted, fontWeight: FontWeight.w500)),
-        ])),
-      ]);
+    Widget logoHeader() {
+      return Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [BoxShadow(color: AppTheme.primary.withValues(alpha: 0.15), blurRadius: 20, offset: const Offset(0, 6))],
+            ),
+            child: Image.asset('assets/logo_unhasy.png', height: 72, width: 72, fit: BoxFit.contain),
+          ),
+          const SizedBox(height: 14),
+          Text('Nongkrongin Univ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 22, color: AppTheme.ink, letterSpacing: -0.4)),
+          const SizedBox(height: 4),
+          Text('Kantin Kampus • Pesan • Ambil', style: TextStyle(fontSize: 12.5, color: AppTheme.muted, fontWeight: FontWeight.w500)),
+        ],
+      );
     }
 
     Widget formCard() {
@@ -81,8 +89,8 @@ class _LoginPageState extends State<LoginPage> {
           child: Form(
             key: _formKey,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              brandRow(),
-              const SizedBox(height: 16),
+              logoHeader(),
+              const SizedBox(height: 18),
               Text('Masuk Akun', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppTheme.ink, letterSpacing: -0.4)),
               const SizedBox(height: 6),
               Text('Pesan makanan kantin lebih cepat. Ambil langsung di kantin — tanpa antri panjang.', style: TextStyle(color: AppTheme.muted, fontSize: 12.5, height: 1.55)),

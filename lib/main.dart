@@ -4,6 +4,7 @@ import 'core/theme_controller.dart';
 import 'app_store.dart';
 import 'widgets/app_theme.dart';
 import 'features/splash/splash_page.dart';
+import 'services/local_notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -11,6 +12,7 @@ Future<void> main() async {
   AppStore.load();
   await AppStore.syncFromApi();
   ThemeController.instance.load();
+  await LocalNotificationService.instance.init();
   runApp(const MyApp());
 }
 
