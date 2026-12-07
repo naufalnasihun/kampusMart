@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
 import '../app_store.dart';
+import '../app_models.dart';
 import '../services/auth_service.dart';
 import '../login_page.dart';
 import '../core/theme_controller.dart';
@@ -53,18 +54,39 @@ class _CustomerAccountState extends State<CustomerAccount> {
             TextFormField(controller: emailC, decoration: const InputDecoration(labelText: 'Email')),
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
                 final nama = namaC.text.trim();
+                final email = emailC.text.trim();
                 if (nama.isEmpty) {
                   showError(ctx, 'Nama tidak boleh kosong');
                   return;
                 }
-                user.nama = nama;
-                user.email = emailC.text.trim();
-                AppStore.updateUser(user);
-                Navigator.pop(ctx);
-                setState(() {});
-                showSuccess(context, 'Profil berhasil diperbarui.');
+                if (!email.contains('@')) {
+                  showError(ctx, 'Email tidak valid');
+                  return;
+                }
+                final updated = AppUser(
+                  id: user.id,
+                  nama: nama,
+                  email: email,
+                  password: user.password,
+                  role: user.role,
+                  identitas: user.identitas,
+                  kelas: user.kelas,
+                  points: user.points,
+                );
+                try {
+                  await AppStore.updateUser(updated);
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  if (!mounted) return;
+                  setState(() {});
+                  showSuccess(context, 'Profil berhasil diperbarui.');
+                } catch (e) {
+                  if (!ctx.mounted) return;
+                  final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+                  showError(ctx, raw.isEmpty ? 'Gagal memperbarui profil.' : raw);
+                }
               },
               child: const Text('Simpan Perubahan'),
             ),

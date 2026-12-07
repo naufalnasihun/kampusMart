@@ -18,9 +18,12 @@ function parseDbUrl(url) {
   }
 }
 
-// Konfigurasi koneksi MySQL.
-// Prioritas: connection string (MYSQL_URL / DATABASE_URL) → env vars per field → default Laragon.
-const fromUrl = process.env.MYSQL_URL ? parseDbUrl(process.env.MYSQL_URL) : (process.env.DATABASE_URL ? parseDbUrl(process.env.DATABASE_URL) : null);
+const fromUrl = process.env.MYSQL_URL
+  ? parseDbUrl(process.env.MYSQL_URL)
+  : process.env.DATABASE_URL
+    ? parseDbUrl(process.env.DATABASE_URL)
+    : null;
+
 const DB = fromUrl || {
   host: process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.DB_PORT || 3306),
@@ -31,7 +34,6 @@ const DB = fromUrl || {
 
 let pool;
 
-/// Membuat database + tabel bila belum ada, lalu seed data awal.
 async function initDb() {
   const conn = await mysql.createConnection({
     host: DB.host,
@@ -52,12 +54,21 @@ async function initDb() {
   });
 
   await createTables(pool);
+  await migrate(pool);
   await seed(pool);
   return pool;
 }
 
 function getPool() {
   return pool;
+}
+
+async function tryQuery(p, sql, params = []) {
+  try {
+    await p.query(sql, params);
+  } catch (_) {
+    // Migrasi idempoten: kolom/index yang sudah ada diabaikan.
+  }
 }
 
 async function createTables(p) {
@@ -103,11 +114,18 @@ async function createTables(p) {
       username VARCHAR(150) NULL,
       kelas VARCHAR(50) NULL,
       items TEXT NULL,
+      subtotal INT NOT NULL DEFAULT 0,
+      diskonVoucher INT NOT NULL DEFAULT 0,
+      diskonPoin INT NOT NULL DEFAULT 0,
+      poinDipakai INT NOT NULL DEFAULT 0,
+      voucherKode VARCHAR(50) NULL,
       totalHarga INT NOT NULL DEFAULT 0,
       status VARCHAR(20) NOT NULL DEFAULT 'menunggu',
       catatan TEXT NULL,
       paymentMethod VARCHAR(50) DEFAULT 'Tunai',
       buktiBayarUrl TEXT NULL,
+      pointsAwarded TINYINT(1) NOT NULL DEFAULT 0,
+      stockApplied TINYINT(1) NOT NULL DEFAULT 0,
       createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB;
@@ -148,29 +166,90 @@ async function createTables(p) {
       minBelanja INT NOT NULL DEFAULT 0,
       aktif TINYINT(1) NOT NULL DEFAULT 1,
       berlakuHingga DATETIME NULL,
+      usedCount INT NOT NULL DEFAULT 0,
       createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB;
   `);
 
-  // Migrasi kolom tambahan untuk database lama yang sudah ada.
-  try { await p.query('ALTER TABLE users ADD COLUMN points INT NOT NULL DEFAULT 0'); } catch (_) {}
-  try { await p.query('ALTER TABLE menus ADD COLUMN rating DOUBLE NOT NULL DEFAULT 0'); } catch (_) {}
-  try { await p.query('ALTER TABLE menus ADD COLUMN ratingCount INT NOT NULL DEFAULT 0'); } catch (_) {}
-  // Migrasi kolom gambar agar bisa menampung URL panjang atau base64.
-  try { await p.query('ALTER TABLE menus MODIFY COLUMN gambar TEXT NULL'); } catch (_) {}
-  // Migrasi kolom bukti bayar untuk database lama.
-  try { await p.query('ALTER TABLE orders ADD COLUMN buktiBayarUrl TEXT NULL'); } catch (_) {}
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS voucher_usages (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      voucherId INT NOT NULL,
+      userId INT NOT NULL,
+      orderId INT NULL,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_voucher_user (voucherId, userId),
+      KEY idx_usage_order (orderId),
+      CONSTRAINT fk_usage_voucher FOREIGN KEY (voucherId) REFERENCES vouchers(id) ON DELETE CASCADE,
+      CONSTRAINT fk_usage_user FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE,
+      CONSTRAINT fk_usage_order FOREIGN KEY (orderId) REFERENCES orders(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB;
+  `);
+
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS settings (
+      \`key\` VARCHAR(64) PRIMARY KEY,
+      \`value\` TEXT NULL
+    ) ENGINE=InnoDB;
+  `);
+
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS uploaded_files (
+      id VARCHAR(64) PRIMARY KEY,
+      mime VARCHAR(64) NOT NULL,
+      data LONGBLOB NOT NULL,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+  `);
+}
+
+async function migrate(p) {
+  // Kolom baru untuk database lama.
+  await tryQuery(p, "ALTER TABLE orders ADD COLUMN subtotal INT NOT NULL DEFAULT 0");
+  await tryQuery(p, "ALTER TABLE orders ADD COLUMN diskonVoucher INT NOT NULL DEFAULT 0");
+  await tryQuery(p, "ALTER TABLE orders ADD COLUMN diskonPoin INT NOT NULL DEFAULT 0");
+  await tryQuery(p, "ALTER TABLE orders ADD COLUMN poinDipakai INT NOT NULL DEFAULT 0");
+  await tryQuery(p, "ALTER TABLE orders ADD COLUMN voucherKode VARCHAR(50) NULL");
+  await tryQuery(p, "ALTER TABLE orders ADD COLUMN pointsAwarded TINYINT(1) NOT NULL DEFAULT 0");
+  await tryQuery(p, "ALTER TABLE orders ADD COLUMN stockApplied TINYINT(1) NOT NULL DEFAULT 0");
+  await tryQuery(p, "ALTER TABLE orders ADD COLUMN buktiBayarUrl TEXT NULL");
+  await tryQuery(p, "ALTER TABLE vouchers ADD COLUMN usedCount INT NOT NULL DEFAULT 0");
+  await tryQuery(p, "ALTER TABLE users ADD COLUMN points INT NOT NULL DEFAULT 0");
+  await tryQuery(p, "ALTER TABLE menus ADD COLUMN rating DOUBLE NOT NULL DEFAULT 0");
+  await tryQuery(p, "ALTER TABLE menus ADD COLUMN ratingCount INT NOT NULL DEFAULT 0");
+  await tryQuery(p, "ALTER TABLE menus MODIFY COLUMN gambar TEXT NULL");
+
+  // Index untuk query yang sering dipakai.
+  await tryQuery(p, "CREATE INDEX idx_orders_user ON orders (userId)");
+  await tryQuery(p, "CREATE INDEX idx_orders_status ON orders (status)");
+  await tryQuery(p, "CREATE INDEX idx_chats_order ON chats (pesananId)");
+  await tryQuery(p, "CREATE INDEX idx_chats_sender ON chats (senderId)");
+  await tryQuery(p, "CREATE INDEX idx_reviews_menu ON reviews (menuId)");
+  await tryQuery(p, "CREATE INDEX idx_menus_kategori ON menus (kategori)");
 }
 
 async function seed(p) {
   const [[userCount]] = await p.query('SELECT COUNT(*) AS total FROM users');
   if (userCount.total === 0) {
-    const initialUsers = [
-      ['admin@unhasy.ac.id', 'admin123', 'Admin UNHASY', 'ADM001', 'admin', null],
-      ['kasir@unhasy.ac.id', 'kasir123', 'Kasir Kantin', 'KSR001', 'kasir', null],
-      ['210701001', 'budi123', 'Budi Mahasiswa', '210701001', 'customer', 'TI-3A'],
-      ['210701015', 'sari123', 'Sari Wulandari', '210701015', 'customer', 'SI-2B'],
-    ];
+    const adminEmail = process.env.ADMIN_EMAIL;
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    const demoAllowed = process.env.NODE_ENV !== 'production' || process.env.SEED_DEMO_DATA === 'true';
+
+    const initialUsers = [];
+    if (adminEmail && adminPassword) {
+      initialUsers.push([adminEmail, adminPassword, process.env.ADMIN_NAMA || 'Administrator', process.env.ADMIN_NIM || 'ADM001', 'admin', null]);
+    } else if (demoAllowed) {
+      initialUsers.push(
+        ['admin@unhasy.ac.id', 'admin123', 'Admin UNHASY', 'ADM001', 'admin', null],
+        ['kasir@unhasy.ac.id', 'kasir123', 'Kasir Kantin', 'KSR001', 'kasir', null],
+        ['210701001', 'budi123', 'Budi Mahasiswa', '210701001', 'customer', 'TI-3A'],
+        ['210701015', 'sari123', 'Sari Wulandari', '210701015', 'customer', 'SI-2B'],
+      );
+      console.warn('[SEED] Akun demo dibuat. Jangan pakai di production!');
+    } else {
+      console.warn('[SEED] Tidak ada user. Set ADMIN_EMAIL + ADMIN_PASSWORD untuk membuat admin pertama.');
+    }
+
     for (const [email, plain, nama, nim, role, kelas] of initialUsers) {
       const hash = await bcrypt.hash(plain, 10);
       await p.query(
@@ -178,15 +257,15 @@ async function seed(p) {
         [email, hash, nama, nim, role, kelas]
       );
     }
-    console.log('Initial users seeded');
+    if (initialUsers.length > 0) console.log(`Initial users seeded (${initialUsers.length})`);
   }
 
-  const [[menuCount]] = await p.query('SELECT COUNT(*) AS total FROM menus');
   const menuImages = {
     'Ayam Geprek': 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Indonesian%20ayam%20geprek%20crispy%20fried%20chicken%20with%20spicy%20sambal%20food%20photography&image_size=square',
     'Es Teh Manis': 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Indonesian%20iced%20sweet%20tea%20es%20teh%20manis%20in%20a%20glass%20with%20ice%20food%20photography&image_size=square',
     'Nasi Goreng': 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Indonesian%20nasi%20goreng%20fried%20rice%20with%20fried%20egg%20food%20photography&image_size=square',
   };
+  const [[menuCount]] = await p.query('SELECT COUNT(*) AS total FROM menus');
   if (menuCount.total === 0) {
     const initialMenus = [
       ['Ayam Geprek', 'Makanan', 15000, 'Ayam goreng tepung dengan sambal korek', 50, 1, menuImages['Ayam Geprek']],
@@ -201,10 +280,22 @@ async function seed(p) {
     }
     console.log('Initial menus seeded');
   } else {
-    // Lengkapi gambar menu bawaan yang masih kosong (untuk database lama).
     for (const [nama, gambar] of Object.entries(menuImages)) {
       await p.query("UPDATE menus SET gambar = ? WHERE nama = ? AND (gambar IS NULL OR gambar = '')", [gambar, nama]);
     }
+  }
+
+  const defaults = {
+    tokoBuka: 'true',
+    jamBuka: '06:00',
+    jamTutup: '22:00',
+    namaKantin: 'Nongkrongin Univ',
+    alamatKantin: 'Jl. Adisucipto No. 1, Kampus UNHASY',
+    deskripsiKantin: 'Kantin kampus yang menyediakan makanan dan minuman segar untuk mahasiswa.',
+    tampilMenuHabis: 'false',
+  };
+  for (const [key, value] of Object.entries(defaults)) {
+    await p.query('INSERT IGNORE INTO settings (`key`, `value`) VALUES (?, ?)', [key, value]);
   }
 }
 

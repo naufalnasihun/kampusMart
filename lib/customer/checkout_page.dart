@@ -6,7 +6,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
 import '../app_store.dart';
-import '../app_models.dart';
 
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({super.key});
@@ -21,36 +20,52 @@ class _CheckoutPageState extends State<CheckoutPage> {
   String? _imagePath;
   final _picker = ImagePicker();
   final TextEditingController _voucherC = TextEditingController();
-  Voucher? _appliedVoucher;
+  String? _voucherKode;
+  String? _voucherNama;
   int _diskonVoucher = 0;
   bool _usePoints = false;
   int _diskonPoints = 0;
+  bool _checkingVoucher = false;
   bool _submitting = false;
 
   int get _subtotal => AppStore.cart.fold<int>(0, (s, c) => s + c.menu.harga * c.qty);
 
-  void _applyVoucher() {
+  int get _maxPointsDiscount {
+    final user = AppStore.currentUser;
+    if (user == null) return 0;
+    final available = (user.points * 10).clamp(0, 1 << 31);
+    final cap = (_subtotal - _diskonVoucher).clamp(0, 1 << 31);
+    return available < cap ? available : cap;
+  }
+
+  String _clean(Object e) => e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+
+  Future<void> _applyVoucher() async {
     final code = _voucherC.text.trim();
     if (code.isEmpty) return;
-    final v = AppStore.voucherByKode(code);
-    if (v == null) {
-      showError(context, 'Voucher tidak ditemukan');
+    setState(() => _checkingVoucher = true);
+    try {
+      final disc = await AppStore.validateVoucher(code, _subtotal);
+      if (!mounted) return;
       setState(() {
-        _appliedVoucher = null;
-        _diskonVoucher = 0;
+        _voucherKode = code;
+        _voucherNama = AppStore.voucherByKode(code)?.nama ?? code.toUpperCase();
+        _diskonVoucher = disc;
+        if (_usePoints) _diskonPoints = _maxPointsDiscount;
       });
-      return;
+      showSuccess(context, 'Voucher diterapkan: -${rupiah(disc)}');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _voucherKode = null;
+        _voucherNama = null;
+        _diskonVoucher = 0;
+        _diskonPoints = _usePoints ? _maxPointsDiscount : 0;
+      });
+      showError(context, _clean(e));
+    } finally {
+      if (mounted) setState(() => _checkingVoucher = false);
     }
-    final disc = AppStore.diskonVoucher(v, _subtotal);
-    if (disc == 0) {
-      showError(context, 'Voucher tidak berlaku untuk belanja ini');
-      return;
-    }
-    setState(() {
-      _appliedVoucher = v;
-      _diskonVoucher = disc;
-    });
-    showSuccess(context, 'Voucher ${v.nama} diterapkan: -${rupiah(disc)}');
   }
 
   Future<void> _pickImage() async {
@@ -112,41 +127,22 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
     if (!mounted) return;
 
-    // Terapkan diskon poin jika dipilih.
-    if (_usePoints) {
-      _diskonPoints = AppStore.redeemPoints(user.id, user.points);
+    try {
+      final order = await AppStore.placeOrder(
+        paymentMethod: _metode,
+        buktiBayarUrl: buktiUrl,
+        voucherKode: _voucherKode,
+        usePoints: _usePoints,
+      );
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      showSuccess(context, 'Pesanan ${order.nomor} berhasil dibuat!');
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      showError(context, _clean(e));
     }
-
-    final newPesanan = Pesanan(
-      id: 'p${DateTime.now().millisecondsSinceEpoch}',
-      nomor: AppStore.nextNomor(),
-      customerId: user.id,
-      userId: user.id,
-      customerNama: user.nama,
-      nim: user.identitas,
-      username: user.email,
-      kelas: user.kelas,
-      waktu: DateTime.now(),
-      status: _metode == 'Tunai' ? OrderStatus.menunggu : OrderStatus.verifikasi,
-      metodeBayar: _metode,
-      buktiBayarUrl: buktiUrl ?? _imagePath,
-      items: AppStore.cart
-          .map((c) => OrderItem(
-                menuId: c.menu.id,
-                nama: c.menu.nama,
-                harga: c.menu.harga,
-                qty: c.qty,
-              ))
-          .toList(),
-    );
-
-    AppStore.reduceStock(AppStore.cart);
-    AppStore.addPesanan(newPesanan);
-    AppStore.clearCart();
-
-    setState(() => _submitting = false);
-    showSuccess(context, 'Pesanan berhasil dibuat!');
-    Navigator.pop(context);
   }
 
   @override
@@ -154,7 +150,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final subtotal = _subtotal;
     final total = (subtotal - _diskonVoucher - _diskonPoints).clamp(0, 999999999);
     final user = AppStore.currentUser;
-    final maxPointsDiscount = (user?.points ?? 0) * 10; // 100 poin = Rp1.000
+    final maxPointsDiscount = _maxPointsDiscount;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pembayaran')),
@@ -244,10 +240,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(onPressed: _applyVoucher, child: const Text('Pakai')),
+                FilledButton(
+                  onPressed: _checkingVoucher ? null : _applyVoucher,
+                  child: _checkingVoucher
+                      ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Text('Pakai'),
+                ),
               ],
             ),
-            if (_appliedVoucher != null)
+            if (_voucherKode != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Container(
@@ -257,11 +258,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     children: [
                       const Icon(Icons.check_circle_rounded, color: AppTheme.success, size: 18),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('${_appliedVoucher!.nama} -${rupiah(_diskonVoucher)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.success))),
+                      Expanded(child: Text('${_voucherNama ?? _voucherKode} -${rupiah(_diskonVoucher)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.success))),
                       GestureDetector(
                         onTap: () => setState(() {
-                          _appliedVoucher = null;
+                          _voucherKode = null;
+                          _voucherNama = null;
                           _diskonVoucher = 0;
+                          _diskonPoints = _usePoints ? _maxPointsDiscount : 0;
                           _voucherC.clear();
                         }),
                         child: const Icon(Icons.close_rounded, size: 18),
@@ -280,7 +283,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 value: _usePoints,
                 onChanged: (v) => setState(() {
                   _usePoints = v;
-                  _diskonPoints = v ? maxPointsDiscount : 0;
+                  _diskonPoints = v ? _maxPointsDiscount : 0;
                 }),
               ),
               const SizedBox(height: 12),

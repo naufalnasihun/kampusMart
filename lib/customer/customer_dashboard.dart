@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
+import '../widgets/menu_picture.dart';
 import '../app_store.dart';
 import '../app_models.dart';
 import '../features/orders/order_detail_page.dart';
@@ -81,14 +82,10 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: m.fotoUrl != null
-                      ? Image.network(
-                          m.fotoUrl!,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (_, child, progress) => progress == null ? child : foodPlaceholder(icon),
-                          errorBuilder: (_, _, _) => foodPlaceholder(icon),
-                        )
-                      : foodPlaceholder(icon),
+                  child: menuPicture(
+                    m,
+                    placeholder: foodPlaceholder(icon),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(10),

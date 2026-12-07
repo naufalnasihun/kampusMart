@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'widgets/app_theme.dart';
 import 'widgets/ui.dart';
 import 'app_models.dart';
+import 'app_store.dart';
 import 'services/auth_service.dart';
 import 'features/auth/register_page.dart';
 import 'features/auth/forgot_password_page.dart';
@@ -31,11 +32,21 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  String _cleanError(Object e) => e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+
   Future<void> submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() { loading = true; errorText = null; });
     try {
       final user = await _auth.login(email: nimEmailC.text.trim(), password: passC.text);
+      if (!mounted) return;
+      // Ambil data server setelah login. Kegagalan sinkron tidak membatalkan login,
+      // tetapi diberitahukan agar UI tidak terlihat sukses sepenuhnya.
+      try {
+        await AppStore.syncFromApi();
+      } catch (e) {
+        if (mounted) showError(context, 'Login berhasil, tetapi data gagal dimuat: ${_cleanError(e)}');
+      }
       if (!mounted) return;
       showSuccess(context, 'Halo ${user.nama} — ${roleLabel(user.role)}');
       

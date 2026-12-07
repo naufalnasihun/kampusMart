@@ -116,10 +116,16 @@ class _AdminUsersState extends State<AdminUsers> {
                                   onPressed: () async {
                                     final ok = await confirmDelete(context, title: 'Hapus ${u.nama}?', body: 'Data pengguna akan dihapus permanen. Lanjutkan?');
                                     if (ok && context.mounted) {
-                                      // guard: jangan hapus diri sendiri jika sedang login? demo allow
-                                      AppStore.deleteUser(u.id);
-                                      setState(() {});
-                                      showSuccess(context, 'Pengguna dihapus.');
+                                      try {
+                                        await AppStore.deleteUser(u.id);
+                                        if (!context.mounted) return;
+                                        setState(() {});
+                                        showSuccess(context, 'Pengguna dihapus.');
+                                      } catch (e) {
+                                        if (!context.mounted) return;
+                                        final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+                                        showError(context, raw.isEmpty ? 'Gagal menghapus pengguna.' : raw);
+                                      }
                                     }
                                   },
                                   icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
@@ -175,6 +181,7 @@ class _UserFormState extends State<_UserForm> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController namaC, emailC, passC, idC, kelasC;
   late UserRole role;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -198,8 +205,8 @@ class _UserFormState extends State<_UserForm> {
     super.dispose();
   }
 
-  void save() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
     final isEdit = widget.existing != null;
     // validasi email unik
     final email = emailC.text.trim();
@@ -217,15 +224,26 @@ class _UserFormState extends State<_UserForm> {
       identitas: idC.text.trim(),
       kelas: role == UserRole.customer ? kelasC.text.trim() : null,
     );
-    if (isEdit) {
-      AppStore.updateUser(user);
-      showSuccess(context, 'Pengguna diperbarui.');
-    } else {
-      AppStore.addUser(user);
-      showSuccess(context, 'Pengguna ditambahkan.');
+    setState(() => _saving = true);
+    try {
+      if (isEdit) {
+        await AppStore.updateUser(user);
+        if (!mounted) return;
+        showSuccess(context, 'Pengguna diperbarui.');
+      } else {
+        await AppStore.addUser(user);
+        if (!mounted) return;
+        showSuccess(context, 'Pengguna ditambahkan.');
+      }
+      widget.onSaved();
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+      showError(context, raw.isEmpty ? 'Gagal menyimpan pengguna.' : raw);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    widget.onSaved();
-    Navigator.pop(context);
   }
 
   @override
@@ -270,7 +288,7 @@ class _UserFormState extends State<_UserForm> {
               TextFormField(controller: kelasC, decoration: const InputDecoration(labelText: 'Kelas', hintText: 'contoh: TI-3A', prefixIcon: Icon(Icons.class_rounded)), validator: (v) => v == null || v.trim().isEmpty ? 'Wajib diisi untuk Customer' : null),
             ],
             const SizedBox(height: 18),
-            SizedBox(height: 48, child: FilledButton(onPressed: save, child: Text(widget.existing == null ? 'Simpan' : 'Perbarui'))),
+            SizedBox(height: 48, child: FilledButton(onPressed: _saving ? null : save, child: _saving ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(widget.existing == null ? 'Simpan' : 'Perbarui'))),
           ],
         ),
       ),

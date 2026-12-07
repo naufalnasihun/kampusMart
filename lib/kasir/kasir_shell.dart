@@ -38,7 +38,7 @@ class _KasirShellState extends State<KasirShell> {
     return AppStore.chats.where((c)=> c.senderId!=me && !c.readByReceiver).length;
   }
 
-  void updateStatus(Pesanan p, OrderStatus next) async {
+  Future<void> updateStatus(Pesanan p, OrderStatus next) async {
     final order = [
       OrderStatus.verifikasi,
       OrderStatus.menunggu,
@@ -67,9 +67,16 @@ class _KasirShellState extends State<KasirShell> {
               FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Ya, ubah'))
             ]));
     if (ok != true || !mounted) return;
-    AppStore.updatePesananStatus(p.id, next);
-    setState(() {});
-    showSuccess(context, '${p.nomor} → ${statusLabel(next)}');
+    try {
+      await AppStore.updatePesananStatus(p.id, next);
+      if (!mounted) return;
+      setState(() {});
+      showSuccess(context, '${p.nomor} → ${statusLabel(next)}');
+    } catch (e) {
+      if (!mounted) return;
+      final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+      showError(context, raw.isEmpty ? 'Gagal mengubah status.' : raw);
+    }
   }
 
   Future<void> logout() async {
@@ -86,11 +93,12 @@ class _KasirShellState extends State<KasirShell> {
     try {
       final p = AppStore.pesanans.firstWhere((x) => x.nomor == code);
       if (p.status == OrderStatus.siapDiambil) {
-        updateStatus(p, OrderStatus.selesai);
+        await updateStatus(p, OrderStatus.selesai);
       } else {
         showInfo(context, 'Status ${p.nomor}: ${statusLabel(p.status)}. Gunakan scan hanya untuk pengambilan (Selesai).');
       }
     } catch (_) {
+      if (!mounted) return;
       showError(context, 'Pesanan tidak ditemukan: $code');
     }
   }

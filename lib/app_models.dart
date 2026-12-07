@@ -86,7 +86,9 @@ class MenuItem {
         harga: (j['harga'] as num?)?.toInt() ?? 0,
         deskripsi: j['deskripsi'] ?? '',
         kategori: j['kategori'] ?? 'Makanan',
-        tersedia: j['tersedia'] ?? true,
+        tersedia: j['tersedia'] == null
+            ? true
+            : (j['tersedia'] is bool ? j['tersedia'] as bool : j['tersedia'].toString() == '1' || j['tersedia'].toString() == 'true'),
         fotoUrl: j['fotoUrl'],
         stok: (j['stok'] as num?)?.toInt() ?? 0,
         rating: (j['rating'] as num?)?.toDouble() ?? 0,
@@ -129,8 +131,34 @@ class Pesanan {
   OrderStatus status;
   String? buktiBayarUrl;
   String? metodeBayar;
-  Pesanan({required this.id, required this.nomor, required this.customerId, required this.userId, required this.customerNama, required this.nim, required this.username, this.kelas, required this.waktu, required this.items, this.status = OrderStatus.menunggu, this.buktiBayarUrl, this.metodeBayar});
-  int get total => items.fold(0, (a,b)=>a+b.subtotal);
+  final int subtotal;
+  final int diskonVoucher;
+  final int diskonPoin;
+  final int poinDipakai;
+  final String? voucherKode;
+  Pesanan({
+    required this.id,
+    required this.nomor,
+    required this.customerId,
+    required this.userId,
+    required this.customerNama,
+    required this.nim,
+    required this.username,
+    this.kelas,
+    required this.waktu,
+    required this.items,
+    this.status = OrderStatus.menunggu,
+    this.buktiBayarUrl,
+    this.metodeBayar,
+    this.subtotal = 0,
+    this.diskonVoucher = 0,
+    this.diskonPoin = 0,
+    this.poinDipakai = 0,
+    this.voucherKode,
+  });
+
+  int get subtotalHarga => subtotal > 0 ? subtotal : items.fold(0, (a, b) => a + b.subtotal);
+  int get total => (subtotalHarga - diskonVoucher - diskonPoin).clamp(0, 1 << 31);
 
   Pesanan copyWith({OrderStatus? status, String? buktiBayarUrl, String? metodeBayar}) {
     return Pesanan(
@@ -147,6 +175,11 @@ class Pesanan {
       status: status ?? this.status,
       buktiBayarUrl: buktiBayarUrl ?? this.buktiBayarUrl,
       metodeBayar: metodeBayar ?? this.metodeBayar,
+      subtotal: subtotal,
+      diskonVoucher: diskonVoucher,
+      diskonPoin: diskonPoin,
+      poinDipakai: poinDipakai,
+      voucherKode: voucherKode,
     );
   }
 
@@ -164,6 +197,11 @@ class Pesanan {
         'status': status.name,
         'buktiBayarUrl': buktiBayarUrl,
         'metodeBayar': metodeBayar,
+        'subtotal': subtotal,
+        'diskonVoucher': diskonVoucher,
+        'diskonPoin': diskonPoin,
+        'poinDipakai': poinDipakai,
+        'voucherKode': voucherKode,
       };
 
   factory Pesanan.fromJson(Map<String, dynamic> j) => Pesanan(
@@ -182,6 +220,11 @@ class Pesanan {
         status: OrderStatus.values.firstWhere((s) => s.name == j['status'], orElse: () => OrderStatus.menunggu),
         buktiBayarUrl: j['buktiBayarUrl'],
         metodeBayar: j['metodeBayar'],
+        subtotal: (j['subtotal'] as num?)?.toInt() ?? 0,
+        diskonVoucher: (j['diskonVoucher'] as num?)?.toInt() ?? 0,
+        diskonPoin: (j['diskonPoin'] as num?)?.toInt() ?? 0,
+        poinDipakai: (j['poinDipakai'] as num?)?.toInt() ?? 0,
+        voucherKode: j['voucherKode'],
       );
 }
 
@@ -207,8 +250,8 @@ class ChatMessage {
         senderNama: j['senderNama'] ?? '',
         senderRole: UserRole.values.firstWhere((r) => r.name == j['senderRole'], orElse: () => UserRole.customer),
         text: j['text'] ?? '',
-        waktu: DateTime.tryParse(j['waktu'] ?? '') ?? DateTime.now(),
-        readByReceiver: j['readByReceiver'] ?? false,
+        waktu: DateTime.tryParse((j['waktu'] ?? j['createdAt'] ?? '').toString())?.toLocal() ?? DateTime.now(),
+        readByReceiver: j['readByReceiver'] == true || j['readByReceiver'] == 1 || j['readByReceiver'] == '1',
       );
 }
 
@@ -240,7 +283,7 @@ class Review {
         userName: j['userName'] ?? '',
         rating: (j['rating'] as num?)?.toInt() ?? 5,
         comment: j['comment'] ?? '',
-        waktu: DateTime.tryParse(j['waktu'] ?? '') ?? DateTime.now(),
+        waktu: DateTime.tryParse((j['waktu'] ?? j['createdAt'] ?? '').toString())?.toLocal() ?? DateTime.now(),
       );
 }
 
@@ -274,7 +317,9 @@ class Voucher {
         diskonPersen: (j['diskonPersen'] as num?)?.toInt() ?? 0,
         diskonNominal: (j['diskonNominal'] as num?)?.toInt(),
         minBelanja: (j['minBelanja'] as num?)?.toInt() ?? 0,
-        aktif: j['aktif'] ?? true,
+        aktif: j['aktif'] == null
+            ? true
+            : (j['aktif'] is bool ? j['aktif'] as bool : j['aktif'].toString() == '1' || j['aktif'].toString() == 'true'),
         berlakuHingga: j['berlakuHingga'] != null ? DateTime.tryParse(j['berlakuHingga']) : null,
       );
 

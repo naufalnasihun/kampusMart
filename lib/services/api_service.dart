@@ -4,12 +4,25 @@ import '../core/constants.dart';
 import '../core/storage.dart';
 import '../app_models.dart';
 
-/// Klien REST untuk mode backend nyata ([ApiConfig.useMock] == false).
-/// Semua endpoint mengikuti kontrak di `server/server.js`.
-class ApiService {
-  final String _baseUrl = ApiConfig.baseUrl;
+/// Error REST dengan status HTTP dan pesan dari server.
+class ApiException implements Exception {
+  final int statusCode;
+  final String message;
+  const ApiException(this.statusCode, this.message);
 
-  /// Header standar + token otorisasi bila user sudah login.
+  bool get isUnauthorized => statusCode == 401;
+
+  @override
+  String toString() => message;
+}
+
+/// Klien REST untuk mode backend nyata ([ApiConfig.useMock] == false).
+class ApiService {
+  final http.Client _client;
+  ApiService({http.Client? client}) : _client = client ?? http.Client();
+
+  String get _baseUrl => ApiConfig.baseUrl;
+
   static Map<String, String> get _headers {
     final token = AppStorage.token;
     return {
@@ -18,87 +31,175 @@ class ApiService {
     };
   }
 
-  static const Duration _timeout = Duration(seconds: 10);
+  static const Duration _timeout = Duration(seconds: 15);
   static final RegExp _objectId = RegExp(r'^[0-9a-fA-F]{24}$');
 
-  List<Map<String, dynamic>> _decodeList(String body) =>
-      (jsonDecode(body) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  /// MySQL mengirim boolean sebagai tinyint (0/1), JSON mock bisa bool.
+  static bool _asBool(dynamic value, {bool fallback = true}) {
+    if (value == null) return fallback;
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final text = value.toString().toLowerCase();
+    return text == 'true' || text == '1';
+  }
+
+  dynamic _decode(http.Response res, {int expected = 200}) {
+    dynamic data;
+    if (res.body.isNotEmpty) {
+      try {
+        data = jsonDecode(res.body);
+      } catch (_) {
+        data = null;
+      }
+    }
+    if (res.statusCode == expected) return data;
+    final message = (data is Map && data['message'] != null)
+        ? data['message'].toString()
+        : 'Permintaan gagal (${res.statusCode}).';
+    throw ApiException(res.statusCode, message);
+  }
+
+  Future<http.Response> _send(Future<http.Response> Function() request) async {
+    try {
+      return await request().timeout(_timeout);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(0, 'Tidak bisa terhubung ke server.');
+    }
+  }
+
+  Future<dynamic> _get(String path) async {
+    final res = await _send(() => _client.get(Uri.parse('$_baseUrl$path'), headers: _headers));
+    return _decode(res);
+  }
+
+  Future<dynamic> _post(String path, Map<String, dynamic> body, {int expected = 200}) async {
+    final res = await _send(
+      () => _client.post(Uri.parse('$_baseUrl$path'), headers: _headers, body: jsonEncode(body)),
+    );
+    return _decode(res, expected: expected);
+  }
+
+  Future<dynamic> _put(String path, Map<String, dynamic> body) async {
+    final res = await _send(
+      () => _client.put(Uri.parse('$_baseUrl$path'), headers: _headers, body: jsonEncode(body)),
+    );
+    return _decode(res);
+  }
+
+  Future<dynamic> _delete(String path) async {
+    final res = await _send(() => _client.delete(Uri.parse('$_baseUrl$path'), headers: _headers));
+    return _decode(res);
+  }
 
   // --- Baca ---
-  Future<List<MenuItem>> fetchMenus() async {
-    final res = await http.get(Uri.parse('$_baseUrl/menus')).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal memuat menu (${res.statusCode}).');
-    return _decodeList(res.body).map(_menuFromApi).toList();
+  Future<List<MenuItem>> fetchMenus({int limit = 500, int offset = 0}) async {
+    final data = await _get('/menus?limit=$limit&offset=$offset');
+    return (data as List).map((e) => _menuFromApi(Map<String, dynamic>.from(e as Map))).toList();
   }
 
-  Future<List<AppUser>> fetchUsers() async {
-    final res = await http.get(Uri.parse('$_baseUrl/users')).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal memuat pengguna (${res.statusCode}).');
-    return _decodeList(res.body).map(_userFromApi).toList();
+  Future<List<AppUser>> fetchUsers({int limit = 500, int offset = 0}) async {
+    final data = await _get('/users?limit=$limit&offset=$offset');
+    return (data as List).map((e) => _userFromApi(Map<String, dynamic>.from(e as Map))).toList();
   }
 
-  Future<List<Pesanan>> fetchOrders() async {
-    final res = await http.get(Uri.parse('$_baseUrl/orders')).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal memuat pesanan (${res.statusCode}).');
-    return _decodeList(res.body).map(_orderFromApi).toList();
+  Future<List<Pesanan>> fetchOrders({int limit = 500, int offset = 0}) async {
+    final data = await _get('/orders?limit=$limit&offset=$offset');
+    return (data as List).map((e) => _orderFromApi(Map<String, dynamic>.from(e as Map))).toList();
+  }
+
+  Future<AppUser> fetchMe() async {
+    final data = await _get('/me');
+    return _userFromApi(Map<String, dynamic>.from(data as Map));
+  }
+
+  Future<Map<String, dynamic>> fetchSettings() async {
+    final data = await _get('/settings');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateSettings(Map<String, dynamic> settings) async {
+    final data = await _put('/settings', settings);
+    return Map<String, dynamic>.from(data as Map);
   }
 
   // --- Tulis ---
-  Future<void> createOrder(Pesanan p) async {
-    final res = await http.post(
-      Uri.parse('$_baseUrl/orders'),
-      headers: _headers,
-      body: jsonEncode({
-        'nomor': p.nomor,
-        'userId': p.userId,
-        'customerNama': p.customerNama,
-        'nim': p.nim,
-        'username': p.username,
-        'kelas': p.kelas,
-        'items': p.items.map((e) => e.toJson()).toList(),
-        'totalHarga': p.total,
-        'status': p.status.name,
-        'paymentMethod': p.metodeBayar,
-        'buktiBayarUrl': p.buktiBayarUrl,
-      }),
-    ).timeout(_timeout);
-    if (res.statusCode != 201) throw Exception('Gagal menyimpan pesanan (${res.statusCode}).');
+  Future<Pesanan> createOrder({
+    required List<CartItem> items,
+    required String paymentMethod,
+    String? buktiBayarUrl,
+    String? voucherKode,
+    bool usePoints = false,
+  }) async {
+    final data = await _post(
+      '/orders',
+      {
+        'items': items.map((e) => {'menuId': e.menu.id, 'qty': e.qty}).toList(),
+        'paymentMethod': paymentMethod,
+        'buktiBayarUrl': buktiBayarUrl,
+        'voucherKode': voucherKode,
+        'usePoints': usePoints,
+      },
+      expected: 201,
+    );
+    return _orderFromApi(Map<String, dynamic>.from((data as Map)['order'] as Map));
   }
 
-  Future<void> updateOrderStatus(String id, OrderStatus status) async {
-    final res = await http.put(
-      Uri.parse('$_baseUrl/orders/$id/status'),
-      headers: _headers,
-      body: jsonEncode({'status': status.name}),
-    ).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal memperbarui status (${res.statusCode}).');
+  Future<Pesanan> updateOrderStatus(String id, OrderStatus status) async {
+    final data = await _put('/orders/$id/status', {'status': status.name});
+    return _orderFromApi(Map<String, dynamic>.from((data as Map)['order'] as Map));
   }
 
-  Future<void> register({required String nama, required String email, required String nim, required String password, required String role, String? kelas}) async {
-    final res = await http.post(
-      Uri.parse('$_baseUrl/register'),
-      headers: _headers,
-      body: jsonEncode({'nama': nama, 'email': email, 'nim': nim, 'password': password, 'role': role, 'kelas': kelas}),
-    ).timeout(_timeout);
-    if (res.statusCode != 201) throw Exception('Gagal menambah pengguna (${res.statusCode}).');
+  Future<void> register({
+    required String nama,
+    required String email,
+    required String nim,
+    required String password,
+    String? kelas,
+  }) async {
+    await _post(
+      '/register',
+      {'nama': nama, 'email': email, 'nim': nim, 'password': password, 'kelas': kelas},
+      expected: 201,
+    );
   }
 
-  Future<void> updateUser(AppUser u) async {
-    final res = await http.put(
-      Uri.parse('$_baseUrl/users/${u.id}'),
-      headers: _headers,
-      body: jsonEncode({'nama': u.nama, 'email': u.email, 'nim': u.identitas, 'role': u.role.name, 'kelas': u.kelas, 'password': u.password}),
-    ).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal memperbarui pengguna (${res.statusCode}).');
+  Future<AppUser> createUser(AppUser u) async {
+    final data = await _post(
+      '/users',
+      {
+        'nama': u.nama,
+        'email': u.email,
+        'nim': u.identitas,
+        'role': u.role.name,
+        'kelas': u.kelas,
+        'password': u.password,
+      },
+      expected: 201,
+    );
+    return _userFromApi(Map<String, dynamic>.from(data as Map));
   }
 
-  Future<void> deleteUser(String id) async {
-    final res = await http.delete(Uri.parse('$_baseUrl/users/$id')).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal menghapus pengguna (${res.statusCode}).');
+  Future<AppUser> updateUser(AppUser u) async {
+    final data = await _put(
+      '/users/${u.id}',
+      {
+        'nama': u.nama,
+        'email': u.email,
+        'nim': u.identitas,
+        'role': u.role.name,
+        'kelas': u.kelas,
+        if (u.password.isNotEmpty) 'password': u.password,
+      },
+    );
+    return _userFromApi(Map<String, dynamic>.from(data as Map));
   }
 
-  Future<void> saveMenu(MenuItem m) async {
-    final body = jsonEncode({
+  Future<void> deleteUser(String id) => _delete('/users/$id');
+
+  Future<MenuItem> saveMenu(MenuItem m) async {
+    final body = {
       'nama': m.nama,
       'kategori': m.kategori,
       'harga': m.harga,
@@ -106,39 +207,24 @@ class ApiService {
       'stok': m.stok,
       'tersedia': m.tersedia,
       'gambar': m.fotoUrl,
-    });
-    final isRemote = _objectId.hasMatch(m.id);
-    final res = isRemote
-        ? await http.put(Uri.parse('$_baseUrl/menus/${m.id}'), headers: _headers, body: body).timeout(_timeout)
-        : await http.post(Uri.parse('$_baseUrl/menus'), headers: _headers, body: body).timeout(_timeout);
-    if (res.statusCode != 200 && res.statusCode != 201) {
-      throw Exception('Gagal menyimpan menu (${res.statusCode}).');
-    }
+    };
+    final isRemote = _objectId.hasMatch(m.id) || int.tryParse(m.id) != null;
+    final dynamic data = isRemote
+        ? await _put('/menus/${m.id}', body)
+        : await _post('/menus', body, expected: 201);
+    return _menuFromApi(Map<String, dynamic>.from(data as Map));
   }
 
   Future<void> deleteMenu(String id) async {
-    if (!_objectId.hasMatch(id)) return; // id lokal, belum tersimpan di server
-    final res = await http.delete(Uri.parse('$_baseUrl/menus/$id')).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal menghapus menu (${res.statusCode}).');
+    if (!_objectId.hasMatch(id) && int.tryParse(id) == null) return;
+    await _delete('/menus/$id');
   }
 
-  /// Upload gambar (base64 data URL) ke server. Mengembalikan URL absolut gambar.
-  /// Bila mode mock aktif, data URL dikembalikan apa adanya.
+  /// Upload gambar (base64 data URL). Mengembalikan URL absolut gambar.
   Future<String> uploadImage(String dataUrl) async {
     if (ApiConfig.useMock) return dataUrl;
-    final res = await http
-        .post(
-          Uri.parse('$_baseUrl/upload'),
-          headers: _headers,
-          body: jsonEncode({'data': dataUrl}),
-        )
-        .timeout(_timeout);
-    if (res.statusCode != 201) {
-      final msg = jsonDecode(res.body)['message'] ?? 'Gagal upload gambar';
-      throw Exception(msg);
-    }
-    final url = jsonDecode(res.body)['url'] as String? ?? '';
-    // Ubah URL relatif (/uploads/...) menjadi absolut berdasarkan baseUrl.
+    final data = await _post('/upload', {'data': dataUrl}, expected: 201);
+    final url = (data as Map)['url'] as String? ?? '';
     if (url.startsWith('/')) {
       final uri = Uri.parse(_baseUrl);
       return '${uri.scheme}://${uri.authority}$url';
@@ -147,99 +233,69 @@ class ApiService {
   }
 
   // --- Chat ---
-  Future<List<ChatMessage>> fetchChats() async {
-    final res = await http.get(Uri.parse('$_baseUrl/chats')).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal memuat chat (${res.statusCode}).');
-    return _decodeList(res.body).map(_chatFromApi).toList();
+  Future<List<ChatMessage>> fetchChats({int limit = 500, int offset = 0}) async {
+    final data = await _get('/chats?limit=$limit&offset=$offset');
+    return (data as List).map((e) => _chatFromApi(Map<String, dynamic>.from(e as Map))).toList();
   }
 
-  Future<void> createChat(ChatMessage c) async {
-    final res = await http.post(
-      Uri.parse('$_baseUrl/chats'),
-      headers: _headers,
-      body: jsonEncode({
-        'id': c.id,
-        'pesananId': c.pesananId,
-        'senderId': c.senderId,
-        'senderNama': c.senderNama,
-        'senderRole': c.senderRole.name,
-        'text': c.text,
-      }),
-    ).timeout(_timeout);
-    if (res.statusCode != 201) throw Exception('Gagal mengirim chat (${res.statusCode}).');
+  Future<ChatMessage> createChat(ChatMessage c) async {
+    final data = await _post(
+      '/chats',
+      {'pesananId': c.pesananId, 'text': c.text},
+      expected: 201,
+    );
+    return _chatFromApi(Map<String, dynamic>.from(data as Map));
   }
 
-  Future<void> markChatRead(String pesananId, String myId) async {
-    final res = await http.put(
-      Uri.parse('$_baseUrl/chats/read'),
-      headers: _headers,
-      body: jsonEncode({'pesananId': pesananId, 'myId': myId}),
-    ).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal menandai chat (${res.statusCode}).');
+  Future<void> markChatRead(String pesananId) async {
+    await _put('/chats/read', {'pesananId': pesananId});
   }
 
   // --- Review ---
   Future<List<Review>> fetchReviews(String menuId) async {
-    final res = await http.get(Uri.parse('$_baseUrl/reviews/$menuId')).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal memuat ulasan (${res.statusCode}).');
-    return _decodeList(res.body).map((j) => Review.fromJson(j)).toList();
+    final data = await _get('/reviews/$menuId');
+    return (data as List).map((e) => Review.fromJson(Map<String, dynamic>.from(e as Map))).toList();
   }
 
   Future<void> createReview(Review r) async {
-    final res = await http.post(
-      Uri.parse('$_baseUrl/reviews'),
-      headers: _headers,
-      body: jsonEncode({
-        'menuId': r.menuId,
-        'userId': r.userId,
-        'userName': r.userName,
-        'rating': r.rating,
-        'comment': r.comment,
-      }),
-    ).timeout(_timeout);
-    if (res.statusCode != 201) throw Exception('Gagal mengirim ulasan (${res.statusCode}).');
+    await _post(
+      '/reviews',
+      {'menuId': r.menuId, 'rating': r.rating, 'comment': r.comment},
+      expected: 201,
+    );
   }
 
   // --- Voucher ---
   Future<List<Voucher>> fetchVouchers() async {
-    final res = await http.get(Uri.parse('$_baseUrl/vouchers')).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal memuat voucher (${res.statusCode}).');
-    return _decodeList(res.body).map((j) => Voucher.fromJson(j)).toList();
+    final data = await _get('/vouchers');
+    return (data as List).map((e) => Voucher.fromJson(Map<String, dynamic>.from(e as Map))).toList();
   }
 
-  Future<void> createVoucher(Voucher v) async {
-    final res = await http.post(
-      Uri.parse('$_baseUrl/vouchers'),
-      headers: _headers,
-      body: jsonEncode({
-        'kode': v.kode,
-        'nama': v.nama,
-        'diskonPersen': v.diskonPersen,
-        'diskonNominal': v.diskonNominal,
-        'minBelanja': v.minBelanja,
-        'aktif': v.aktif,
-        'berlakuHingga': v.berlakuHingga?.toIso8601String(),
-      }),
-    ).timeout(_timeout);
-    if (res.statusCode != 201) throw Exception('Gagal membuat voucher (${res.statusCode}).');
+  Future<Voucher> saveVoucher(Voucher v) async {
+    final body = {
+      'kode': v.kode,
+      'nama': v.nama,
+      'diskonPersen': v.diskonPersen,
+      'diskonNominal': v.diskonNominal,
+      'minBelanja': v.minBelanja,
+      'aktif': v.aktif,
+      'berlakuHingga': v.berlakuHingga?.toIso8601String(),
+    };
+    final isRemote = int.tryParse(v.id) != null;
+    final dynamic data = isRemote
+        ? await _put('/vouchers/${v.id}', body)
+        : await _post('/vouchers', body, expected: 201);
+    return Voucher.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
   Future<Map<String, dynamic>> applyVoucher(String kode, int total) async {
-    final res = await http.post(
-      Uri.parse('$_baseUrl/vouchers/apply'),
-      headers: _headers,
-      body: jsonEncode({'kode': kode, 'total': total}),
-    ).timeout(_timeout);
-    if (res.statusCode != 200) {
-      final msg = jsonDecode(res.body)['message'] ?? 'Voucher tidak valid';
-      throw Exception(msg);
-    }
-    return Map<String, dynamic>.from(jsonDecode(res.body) as Map);
+    final data = await _post('/vouchers/apply', {'kode': kode, 'total': total});
+    return Map<String, dynamic>.from(data as Map);
   }
 
   Future<void> deleteVoucher(String id) async {
-    final res = await http.delete(Uri.parse('$_baseUrl/vouchers/$id')).timeout(_timeout);
-    if (res.statusCode != 200) throw Exception('Gagal menghapus voucher (${res.statusCode}).');
+    if (int.tryParse(id) == null) return;
+    await _delete('/vouchers/$id');
   }
 
   // --- Pemetaan JSON server -> model lokal ---
@@ -249,7 +305,7 @@ class ApiService {
         harga: (j['harga'] as num?)?.toInt() ?? 0,
         deskripsi: j['deskripsi'] ?? '',
         kategori: j['kategori'] ?? 'Makanan',
-        tersedia: j['tersedia'] ?? true,
+        tersedia: _asBool(j['tersedia']),
         fotoUrl: j['gambar'],
         stok: (j['stok'] as num?)?.toInt() ?? 0,
         rating: (j['rating'] as num?)?.toDouble() ?? 0,
@@ -271,7 +327,7 @@ class ApiService {
         id: (j['_id'] ?? j['id']).toString(),
         nomor: j['nomor'] ?? '',
         customerId: '',
-        userId: j['userId'] ?? '',
+        userId: (j['userId'] ?? '').toString(),
         customerNama: j['customerNama'] ?? '',
         nim: j['nim'] ?? '',
         username: j['username'] ?? '',
@@ -283,6 +339,11 @@ class ApiService {
         status: OrderStatus.values.firstWhere((s) => s.name == j['status'], orElse: () => OrderStatus.menunggu),
         metodeBayar: j['paymentMethod'],
         buktiBayarUrl: j['buktiBayarUrl'],
+        subtotal: (j['subtotal'] as num?)?.toInt() ?? 0,
+        diskonVoucher: (j['diskonVoucher'] as num?)?.toInt() ?? 0,
+        diskonPoin: (j['diskonPoin'] as num?)?.toInt() ?? 0,
+        poinDipakai: (j['poinDipakai'] as num?)?.toInt() ?? 0,
+        voucherKode: j['voucherKode'],
       );
 
   ChatMessage _chatFromApi(Map<String, dynamic> j) => ChatMessage(

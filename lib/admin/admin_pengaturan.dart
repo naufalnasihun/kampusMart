@@ -20,6 +20,7 @@ class _AdminPengaturanState extends State<AdminPengaturan> {
 
   bool _terimaOnline = true;
   bool _tampilMenuHabis = false;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -33,8 +34,17 @@ class _AdminPengaturanState extends State<AdminPengaturan> {
     _tampilMenuHabis = AppStore.tampilMenuHabis;
   }
 
-  void _simpan() {
-    AppStore.setJamOperasional(_jamBuka.text.trim(), _jamTutup.text.trim());
+  Future<void> _simpan() async {
+    if (_saving) return;
+    final jamBuka = _jamBuka.text.trim();
+    final jamTutup = _jamTutup.text.trim();
+    final timePattern = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
+    if (!timePattern.hasMatch(jamBuka) || !timePattern.hasMatch(jamTutup)) {
+      showError(context, 'Format jam harus HH:MM (contoh 06:00).');
+      return;
+    }
+    setState(() => _saving = true);
+    AppStore.setJamOperasional(jamBuka, jamTutup);
     AppStore.setTokoBuka(_terimaOnline);
     AppStore.setTampilMenuHabis(_tampilMenuHabis);
     AppStore.setInfoKantin(
@@ -42,7 +52,17 @@ class _AdminPengaturanState extends State<AdminPengaturan> {
       alamat: _alamat.text.trim(),
       deskripsi: _deskripsi.text.trim(),
     );
-    showSuccess(context, 'Pengaturan disimpan.');
+    try {
+      await AppStore.saveSettingsToApi();
+      if (!mounted) return;
+      showSuccess(context, 'Pengaturan disimpan.');
+    } catch (e) {
+      if (!mounted) return;
+      final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+      showError(context, raw.isEmpty ? 'Gagal menyimpan pengaturan.' : raw);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -129,8 +149,10 @@ class _AdminPengaturanState extends State<AdminPengaturan> {
         Align(
           alignment: Alignment.centerRight,
           child: FilledButton.icon(
-            onPressed: _simpan,
-            icon: const Icon(Icons.save_rounded, size: 18),
+            onPressed: _saving ? null : _simpan,
+            icon: _saving
+                ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.save_rounded, size: 18),
             label: const Text('Simpan Pengaturan'),
           ),
         ),

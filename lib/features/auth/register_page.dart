@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/ui.dart';
 import '../../services/auth_service.dart';
+import '../../core/constants.dart';
 import '../../login_page.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -152,7 +153,13 @@ class _RegisterPageState extends State<RegisterPage> {
                             const SizedBox(height: 16),
                             SizedBox(height: 48, child: FilledButton(onPressed: loading?null:submit, child: loading? const SizedBox(width:20,height:20, child:CircularProgressIndicator(color:Colors.white, strokeWidth:2.4)): const Text('Daftar'))),
                             const SizedBox(height: 10),
-                            Text('Data disimpan di MySQL backend. Setelah daftar, login otomatis.', textAlign: TextAlign.center, style: TextStyle(fontSize:11, color: AppTheme.muted)),
+                            Text(
+                              ApiConfig.useMock
+                                  ? 'Mode demo lokal: akun disimpan di browser/perangkat ini. Di web Flutter (Chrome), gunakan port sama setiap run (contoh: --web-port=52882) dan jangan clear site data, kalau tidak akun tidak kebaca.'
+                                  : 'Akun disimpan di MySQL backend. Daftar lalu login.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 11, color: AppTheme.muted),
+                            ),
                           ],
                         ),
                       ),

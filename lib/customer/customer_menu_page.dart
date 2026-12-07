@@ -1,27 +1,15 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
+import '../widgets/menu_picture.dart';
 import '../app_store.dart';
 import '../app_models.dart';
 import 'menu_detail_page.dart';
 
-/// Widget gambar menu yang mendukung URL jaringan & base64 data URL.
+/// Widget gambar menu yang mendukung asset lokal, URL jaringan, dan data URL.
 Widget menuImage(MenuItem m, {double? height}) {
-  final foto = m.fotoUrl;
-  final isData = foto != null && foto.startsWith('data:');
-  if (foto == null || foto.isEmpty) {
-    return foodPlaceholder(m.kategori == 'Minuman' ? Icons.local_cafe_rounded : Icons.restaurant_rounded);
-  }
-  if (isData) {
-    return Image.memory(base64Decode(foto.split(',')[1]), fit: BoxFit.cover, errorBuilder: (_, _, _) => foodPlaceholder(Icons.restaurant_rounded));
-  }
-  return CachedNetworkImage(
-    imageUrl: foto,
-    fit: BoxFit.cover,
-    errorWidget: (_, _, _) => foodPlaceholder(m.kategori == 'Minuman' ? Icons.local_cafe_rounded : Icons.restaurant_rounded),
-  );
+  final image = menuPicture(m);
+  return height == null ? image : SizedBox(height: height, child: image);
 }
 
 /// Bintang rating kecil.

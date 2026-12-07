@@ -170,9 +170,16 @@ class OrderDetailPage extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    AppStore.updatePesananStatus(p.id, OrderStatus.dibatalkan);
-    showSuccess(context, 'Pesanan ${p.nomor} dibatalkan.');
-    Navigator.pop(context);
+    try {
+      await AppStore.updatePesananStatus(p.id, OrderStatus.dibatalkan);
+      if (!context.mounted) return;
+      showSuccess(context, 'Pesanan ${p.nomor} dibatalkan.');
+      Navigator.pop(context);
+    } catch (e) {
+      if (!context.mounted) return;
+      final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+      showError(context, raw.isEmpty ? 'Gagal membatalkan pesanan.' : raw);
+    }
   }
 
   Widget _buildActions(BuildContext context, Pesanan p) {

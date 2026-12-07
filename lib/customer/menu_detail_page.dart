@@ -18,7 +18,7 @@ class _MenuDetailPageState extends State<MenuDetailPage> {
   int _rating = 5;
   final TextEditingController _commentC = TextEditingController();
 
-  void _submitReview() {
+  Future<void> _submitReview() async {
     final me = AppStore.currentUser;
     if (me == null) return;
     final r = Review(
@@ -30,10 +30,17 @@ class _MenuDetailPageState extends State<MenuDetailPage> {
       comment: _commentC.text.trim(),
       waktu: DateTime.now(),
     );
-    AppStore.addReview(r);
-    _commentC.clear();
-    showSuccess(context, 'Ulasan terkirim, terima kasih!');
-    setState(() {});
+    try {
+      await AppStore.addReview(r);
+      if (!mounted) return;
+      _commentC.clear();
+      showSuccess(context, 'Ulasan terkirim, terima kasih!');
+      setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+      showError(context, raw.isEmpty ? 'Gagal mengirim ulasan.' : raw);
+    }
   }
 
   @override

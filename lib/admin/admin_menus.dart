@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
+import '../widgets/menu_picture.dart';
 import '../app_store.dart';
 import '../app_models.dart';
 
@@ -86,30 +86,46 @@ class _AdminMenusState extends State<AdminMenus> {
               childAspectRatio: 0.82,
             ),
             itemCount: list.length,
-            itemBuilder: (_, i) => _menuItem(list[i]),
+            itemBuilder: (_, i) => _menuItem(list[i], isAdmin: isAdmin),
           ),
       ],
     );
   }
 
-  Widget _menuItem(MenuItem m) {
-    final foto = m.fotoUrl;
-    final isData = foto != null && foto.startsWith('data:');
+  Widget _menuItem(MenuItem m, {required bool isAdmin}) {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: foto == null || foto.isEmpty
-                ? Container(color: AppTheme.bg, child: Icon(Icons.restaurant, color: AppTheme.muted))
-                : isData
-                    ? Image.memory(base64Decode(foto.split(',')[1]), fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(color: AppTheme.bg, child: Icon(Icons.restaurant, color: AppTheme.muted)))
-                    : CachedNetworkImage(
-                        imageUrl: foto,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, _, _) => Container(color: AppTheme.bg, child: Icon(Icons.restaurant, color: AppTheme.muted)),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                menuPicture(
+                  m,
+                  placeholder: Container(
+                    color: AppTheme.bg,
+                    child: Icon(Icons.restaurant, color: AppTheme.muted),
+                  ),
+                ),
+                if (isAdmin)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        tooltip: 'Edit menu & foto',
+                        onPressed: () => _openForm(context, existing: m),
+                        icon: const Icon(Icons.edit_rounded, color: Colors.white, size: 18),
+                        visualDensity: VisualDensity.compact,
                       ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(8),
@@ -142,17 +158,18 @@ class _AdminMenusState extends State<AdminMenus> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(rupiah(m.harga), style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w800)),
-                    InkWell(
-                      onTap: () {
-                        if (m.stok > 0) {
-                          AppStore.addToCart(m);
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Menu ditambahkan ke keranjang')));
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Menu Habis!')));
-                        }
-                      },
-                      child: const Icon(Icons.add_shopping_cart, color: AppTheme.primary, size: 20),
-                    ),
+                    if (!isAdmin)
+                      InkWell(
+                        onTap: () {
+                          if (m.stok > 0) {
+                            AppStore.addToCart(m);
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Menu ditambahkan ke keranjang')));
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Menu Habis!')));
+                          }
+                        },
+                        child: const Icon(Icons.add_shopping_cart, color: AppTheme.primary, size: 20),
+                      ),
                   ],
                 ),
               ],
@@ -189,6 +206,7 @@ class _MenuFormState extends State<_MenuForm> {
   bool tersedia = true;
   Uint8List? _previewBytes;
   bool _uploading = false;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -256,8 +274,8 @@ class _MenuFormState extends State<_MenuForm> {
     });
   }
 
-  void save() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
     final harga = int.tryParse(hargaC.text.trim()) ?? 0;
     final stok = int.tryParse(stokC.text.trim()) ?? 0;
     final item = MenuItem(
@@ -270,28 +288,43 @@ class _MenuFormState extends State<_MenuForm> {
       stok: stok,
       fotoUrl: fotoC.text.trim().isEmpty ? null : fotoC.text.trim(),
     );
-    if (widget.existing != null) {
-      AppStore.updateMenu(item);
-    } else {
-      AppStore.addMenu(item);
+    setState(() => _saving = true);
+    try {
+      if (widget.existing != null) {
+        await AppStore.updateMenu(item);
+      } else {
+        await AppStore.addMenu(item);
+      }
+      if (!mounted) return;
+      widget.onSaved();
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(raw.isEmpty ? 'Gagal menyimpan menu.' : raw)),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    widget.onSaved();
-    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final hasImage = fotoC.text.trim().isNotEmpty;
-    final isDataUrl = fotoC.text.startsWith('data:');
-    final isNetworkUrl = hasImage && !isDataUrl;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Form(
         key: _formKey,
         child: Column(
           children: [
-            const Text('Edit Menu & Stok', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+            Text(widget.existing == null ? 'Tambah Menu' : 'Edit Menu', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
             const SizedBox(height: 16),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Foto Menu', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            ),
+            const SizedBox(height: 8),
             // Preview & upload gambar
             Stack(
               children: [
@@ -307,33 +340,22 @@ class _MenuFormState extends State<_MenuForm> {
                     ),
                     child: _previewBytes != null
                         ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(_previewBytes!, fit: BoxFit.cover))
-                        : isDataUrl
+                        : hasImage
                             ? ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
-                                child: Image.memory(
-                                  base64Decode(fotoC.text.split(',')[1]),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Icon(Icons.image_not_supported_rounded),
+                                child: menuImageSource(
+                                  fotoC.text,
+                                  placeholder: const Icon(Icons.image_not_supported_rounded),
                                 ),
                               )
-                            : isNetworkUrl
-                                ? ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: CachedNetworkImage(
-                                      imageUrl: fotoC.text,
-                                      fit: BoxFit.cover,
-                                      errorWidget: (_, _, _) => const Icon(Icons.image_not_supported_rounded),
-                                      placeholder: (_, _) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                    ),
-                                  )
-                                : Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.add_a_photo_rounded, size: 36, color: AppTheme.muted),
-                                      const SizedBox(height: 6),
-                                      Text('Tap untuk upload foto menu', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
-                                    ],
-                                  ),
+                            : Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.add_a_photo_rounded, size: 36, color: AppTheme.muted),
+                                  const SizedBox(height: 6),
+                                  Text('Tap untuk upload foto menu', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                                ],
+                              ),
                   ),
                 ),
                 // Loading overlay saat upload
@@ -387,8 +409,10 @@ class _MenuFormState extends State<_MenuForm> {
               height: 48,
               width: double.infinity,
               child: FilledButton(
-                onPressed: _uploading ? null : save,
-                child: _uploading ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Simpan'),
+                onPressed: (_uploading || _saving) ? null : save,
+                child: (_uploading || _saving)
+                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('Simpan'),
               ),
             ),
           ],

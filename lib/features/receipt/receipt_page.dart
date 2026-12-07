@@ -158,6 +158,26 @@ class ReceiptPage extends StatelessWidget {
                               if (it != pesanan.items.last) const Divider(height: 1),
                             ],
                             const SizedBox(height: 12),
+                            if (pesanan.diskonVoucher > 0 || pesanan.diskonPoin > 0) ...[
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Column(
+                                  children: [
+                                    if (pesanan.diskonVoucher > 0)
+                                      Row(children: [
+                                        Expanded(child: Text('Diskon Voucher${pesanan.voucherKode != null ? ' (${pesanan.voucherKode})' : ''}', style: TextStyle(fontSize: 12, color: AppTheme.muted))),
+                                        Text('-${rupiah(pesanan.diskonVoucher)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.success)),
+                                      ]),
+                                    if (pesanan.diskonPoin > 0)
+                                      Row(children: [
+                                        Expanded(child: Text('Diskon Poin (${pesanan.poinDipakai} poin)', style: TextStyle(fontSize: 12, color: AppTheme.muted))),
+                                        Text('-${rupiah(pesanan.diskonPoin)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.success)),
+                                      ]),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(color: AppTheme.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppTheme.line)),
@@ -348,6 +368,19 @@ class ReceiptPage extends StatelessWidget {
                 ],
               ),
               pw.SizedBox(height: 12),
+              if (p.diskonVoucher > 0 || p.diskonPoin > 0) ...[
+                if (p.diskonVoucher > 0)
+                  pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+                    pw.Text('Diskon Voucher${p.voucherKode != null ? ' (${p.voucherKode})' : ''}', style: pw.TextStyle(fontSize: 10)),
+                    pw.Text('-${rupiah(p.diskonVoucher)}', style: pw.TextStyle(fontSize: 10, color: PdfColors.green700)),
+                  ]),
+                if (p.diskonPoin > 0)
+                  pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+                    pw.Text('Diskon Poin (${p.poinDipakai} poin)', style: pw.TextStyle(fontSize: 10)),
+                    pw.Text('-${rupiah(p.diskonPoin)}', style: pw.TextStyle(fontSize: 10, color: PdfColors.green700)),
+                  ]),
+                pw.SizedBox(height: 6),
+              ],
               // Total
               pw.Container(
                 padding: const pw.EdgeInsets.all(14),
@@ -440,6 +473,16 @@ class ReceiptPage extends StatelessWidget {
               pw.SizedBox(height: 4),
               pw.Divider(thickness: 1),
               pw.SizedBox(height: 4),
+              if (p.diskonVoucher > 0)
+                pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+                  pw.Text('Diskon voucher', style: pw.TextStyle(fontSize: 9)),
+                  pw.Text('-${rupiah(p.diskonVoucher)}', style: pw.TextStyle(fontSize: 9)),
+                ]),
+              if (p.diskonPoin > 0)
+                pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+                  pw.Text('Diskon poin', style: pw.TextStyle(fontSize: 9)),
+                  pw.Text('-${rupiah(p.diskonPoin)}', style: pw.TextStyle(fontSize: 9)),
+                ]),
               pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
                 pw.Text('TOTAL', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
                 pw.Text(rupiah(p.total), style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),

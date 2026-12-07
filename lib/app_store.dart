@@ -19,69 +19,120 @@ class AppStore {
   static final ValueNotifier<int> chatVersion = ValueNotifier(0);
   static void _bumpChat() => chatVersion.value++;
 
-  /// Kirim perubahan ke backend bila mode backend aktif (bukan mock).
-  static void _sync(Future<void> Function() action) {
-    if (ApiConfig.useMock) return;
-    unawaited(action().catchError((_) {}));
-  }
-
-  /// Muat data dari backend saat aplikasi dibuka (mode backend nyata).
+  /// Muat semua data dari backend secara paralel. Error dipropagasikan agar
+  /// pemanggil (splash/login) bisa membedakan sesi kedaluwarsa vs gangguan jaringan.
   static Future<void> syncFromApi() async {
     if (ApiConfig.useMock) return;
-    try {
-      final serverUsers = await _api.fetchUsers();
-      if (serverUsers.isNotEmpty) {
-        users
+    final futures = <Future<void>>[
+      _api.fetchMenus().then((serverMenus) {
+        if (serverMenus.isNotEmpty) {
+          menus
+            ..clear()
+            ..addAll(serverMenus);
+        }
+      }),
+      _api.fetchOrders().then((serverOrders) {
+        pesanans
           ..clear()
-          ..addAll(serverUsers);
-      }
-      final serverMenus = await _api.fetchMenus();
+          ..addAll(serverOrders);
+      }),
+      _api.fetchChats().then((serverChats) {
+        chats
+          ..clear()
+          ..addAll(serverChats);
+      }),
+      _api.fetchVouchers().then((v) {
+        vouchers
+          ..clear()
+          ..addAll(v);
+      }),
+      _api.fetchSettings().then(_applySettings),
+      _api.fetchMe().then((me) {
+        currentUser = me;
+        final i = users.indexWhere((u) => u.id == me.id);
+        if (i != -1) {
+          users[i] = me;
+        } else {
+          users.add(me);
+        }
+      }),
+    ];
+    if (currentUser?.role == UserRole.admin) {
+      futures.add(_api.fetchUsers().then((serverUsers) {
+        if (serverUsers.isNotEmpty) {
+          users
+            ..clear()
+            ..addAll(serverUsers);
+        }
+      }));
+    }
+    await Future.wait(futures);
+    save();
+    connectSocket();
+  }
+
+  /// Segarkan data yang berubah setelah transaksi. Kegagalan tidak membatalkan
+  /// pesanan yang sudah sukses di server.
+  static Future<void> _refreshAfterMutation() async {
+    if (ApiConfig.useMock) return;
+    try {
+      final results = await Future.wait<dynamic>([
+        _api.fetchMenus(),
+        _api.fetchOrders(),
+        _api.fetchMe(),
+      ]);
+      final serverMenus = results[0] as List<MenuItem>;
+      final serverOrders = results[1] as List<Pesanan>;
+      final me = results[2] as AppUser;
       if (serverMenus.isNotEmpty) {
         menus
           ..clear()
           ..addAll(serverMenus);
       }
-      final serverOrders = await _api.fetchOrders();
       pesanans
         ..clear()
         ..addAll(serverOrders);
-      final serverChats = await _api.fetchChats();
-      chats
-        ..clear()
-        ..addAll(serverChats);
-      // Voucher & review bisa di-load lazy, tapi load awal untuk kecepatan.
-      try {
-        final v = await _api.fetchVouchers();
-        vouchers
-          ..clear()
-          ..addAll(v);
-      } catch (_) {}
-      connectSocket();
+      currentUser = me;
+      final i = users.indexWhere((u) => u.id == me.id);
+      if (i != -1) {
+        users[i] = me;
+      } else {
+        users.add(me);
+      }
+      save();
     } catch (_) {
-      // Gagal sinkronisasi: pertahankan data lokal yang sudah ada.
+      // Data lokal tetap dipakai; server sudah menyimpan perubahan.
     }
+  }
+
+  static void _applySettings(Map<String, dynamic> settings) {
+    if (settings['tokoBuka'] is bool) tokoBuka = settings['tokoBuka'] as bool;
+    if (settings['jamBuka'] != null) jamBuka = settings['jamBuka'].toString();
+    if (settings['jamTutup'] != null) jamTutup = settings['jamTutup'].toString();
+    if (settings['namaKantin'] != null) namaKantin = settings['namaKantin'].toString();
+    if (settings['alamatKantin'] != null) alamatKantin = settings['alamatKantin'].toString();
+    if (settings['deskripsiKantin'] != null) deskripsiKantin = settings['deskripsiKantin'].toString();
+    if (settings['tampilMenuHabis'] is bool) tampilMenuHabis = settings['tampilMenuHabis'] as bool;
   }
 
   // --- WebSocket (real-time order update) ---
   static socket_io.Socket? _socket;
 
-  /// Hubungkan ke server Socket.IO untuk menerima update status pesanan real-time.
+  /// Hubungkan ke server Socket.IO. Token dikirim saat handshake; server
+  /// menentukan room user/staff dari token, bukan dari data yang bisa dipalsukan.
   static void connectSocket() {
     if (ApiConfig.useMock) return;
+    if (currentUser == null || AppStorage.token == null) return;
     if (_socket != null && _socket!.connected) return;
     try {
       _socket = socket_io.io(ApiConfig.socketUrl, <String, dynamic>{
         'transports': ['websocket'],
         'autoConnect': true,
+        'auth': {'token': AppStorage.token},
       });
       _socket!.onConnect((_) {
-        final me = currentUser;
-        if (me != null) {
-          _socket!.emit('join', me.id);
-          if (me.role == UserRole.admin || me.role == UserRole.kasir) {
-            _socket!.emit('join-staff');
-          }
-        }
+        // Server otomatis join room berdasarkan token. Join ulang pesanan
+        // dilakukan saat halaman chat dibuka.
       });
       _socket!.on('order:update', (data) {
         final map = Map<String, dynamic>.from(data as Map);
@@ -93,21 +144,21 @@ class AppStore {
           orElse: () => OrderStatus.menunggu,
         );
         if (i != -1) {
+          final oldStatus = pesanans[i].status;
           pesanans[i] = pesanans[i].copyWith(status: newStatus);
-          // Tambahkan notifikasi untuk customer yang bersangkutan.
-          addNotification(
-            userId: map['userId']?.toString() ?? pesanans[i].userId,
-            title: 'Pesanan ${map['nomor'] ?? pesanans[i].nomor}',
-            body: 'Status berubah menjadi ${statusLabel(newStatus)}',
-          );
+          if (oldStatus != newStatus) {
+            addNotification(
+              userId: map['userId']?.toString() ?? pesanans[i].userId,
+              title: 'Pesanan ${map['nomor'] ?? pesanans[i].nomor}',
+              body: 'Status berubah menjadi ${statusLabel(newStatus)}',
+            );
+          }
         }
         save();
       });
-      // Chat real-time: terima pesan baru dari device lain.
       _socket!.on('chat:new', (data) {
         final map = Map<String, dynamic>.from(data as Map);
         final msg = ChatMessage.fromJson(map);
-        // Hindari duplikasi jika pesan sudah ada (dari _sync createChat).
         if (!chats.any((c) => c.id == msg.id)) {
           chats.add(msg);
           save();
@@ -150,14 +201,14 @@ class AppStore {
   static AppUser? currentUser;
 
   static final List<MenuItem> menus = [
-    MenuItem(id: 'm1', nama: 'Ayam Geprek Sambal', harga: 18000, deskripsi: 'Ayam krispi + sambal bawang pedas', kategori: 'Makanan', tersedia: true, stok: 100, fotoUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Indonesian%20ayam%20geprek%20crispy%20fried%20chicken%20with%20spicy%20sambal%20close%20up%20food%20photography&image_size=square'),
-    MenuItem(id: 'm2', nama: 'Nasi Goreng Special', harga: 20000, deskripsi: 'Telur, ayam suwir, kerupuk', kategori: 'Makanan', tersedia: true, stok: 100, fotoUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Indonesian%20nasi%20goreng%20fried%20rice%20with%20fried%20egg%20and%20chicken%20food%20photography&image_size=square'),
-    MenuItem(id: 'm3', nama: 'Mie Ayam Bakso', harga: 16000, deskripsi: 'Mie kenyal + ayam + bakso sapi', kategori: 'Makanan', tersedia: false, stok: 0, fotoUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Indonesian%20mie%20ayam%20bakso%20noodle%20soup%20with%20meatballs%20food%20photography&image_size=square'),
-    MenuItem(id: 'm4', nama: 'Es Teh Manis', harga: 6000, deskripsi: 'Teh segar gula aren', kategori: 'Minuman', tersedia: true, stok: 100, fotoUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Indonesian%20iced%20sweet%20tea%20es%20teh%20manis%20in%20a%20glass%20with%20ice%20food%20photography&image_size=square'),
-    MenuItem(id: 'm5', nama: 'Kopi Susu Gula Aren', harga: 14000, deskripsi: 'Espresso + susu + aren', kategori: 'Minuman', tersedia: true, stok: 100, fotoUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Indonesian%20iced%20coffee%20with%20palm%20sugar%20es%20kopi%20susu%20food%20photography&image_size=square'),
-    MenuItem(id: 'm6', nama: 'Roti Bakar Coklat', harga: 12000, deskripsi: 'Roti panggang coklat keju', kategori: 'Snack', tersedia: true, stok: 100, fotoUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Indonesian%20chocolate%20and%20cheese%20toasted%20bread%20roti%20bakar%20food%20photography&image_size=square'),
-    MenuItem(id: 'm7', nama: 'Dimsum Ayam 4pcs', harga: 15000, deskripsi: 'Dimsum kukus saus mentai', kategori: 'Snack', tersedia: true, stok: 100, fotoUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=steamed%20chicken%20dimsum%20dumplings%20with%20mentai%20sauce%20food%20photography&image_size=square'),
-    MenuItem(id: 'm8', nama: 'Air Mineral', harga: 4000, deskripsi: '600ml dingin', kategori: 'Minuman', tersedia: true, stok: 100, fotoUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=cold%20bottle%20of%20mineral%20water%20product%20photography&image_size=square'),
+    MenuItem(id: 'm1', nama: 'Ayam Geprek Sambal', harga: 18000, deskripsi: 'Ayam krispi + sambal bawang pedas', kategori: 'Makanan', tersedia: true, stok: 100, fotoUrl: 'assets/menu/ayam-geprek.jpg'),
+    MenuItem(id: 'm2', nama: 'Nasi Goreng Special', harga: 20000, deskripsi: 'Telur, ayam suwir, kerupuk', kategori: 'Makanan', tersedia: true, stok: 100, fotoUrl: 'assets/menu/nasi-goreng.jpg'),
+    MenuItem(id: 'm3', nama: 'Mie Ayam Bakso', harga: 16000, deskripsi: 'Mie kenyal + ayam + bakso sapi', kategori: 'Makanan', tersedia: false, stok: 0, fotoUrl: 'assets/menu/mie-ayam-bakso.jpg'),
+    MenuItem(id: 'm4', nama: 'Es Teh Manis', harga: 6000, deskripsi: 'Teh segar gula aren', kategori: 'Minuman', tersedia: true, stok: 100, fotoUrl: 'assets/menu/es-teh-manis.jpg'),
+    MenuItem(id: 'm5', nama: 'Kopi Susu Gula Aren', harga: 14000, deskripsi: 'Espresso + susu + aren', kategori: 'Minuman', tersedia: true, stok: 100, fotoUrl: 'assets/menu/kopi-susu-aren.jpg'),
+    MenuItem(id: 'm6', nama: 'Roti Bakar Coklat', harga: 12000, deskripsi: 'Roti panggang coklat keju', kategori: 'Snack', tersedia: true, stok: 100, fotoUrl: 'assets/menu/roti-bakar.jpg'),
+    MenuItem(id: 'm7', nama: 'Dimsum Ayam 4pcs', harga: 15000, deskripsi: 'Dimsum kukus saus mentai', kategori: 'Snack', tersedia: true, stok: 100, fotoUrl: 'assets/menu/dimsum.jpg'),
+    MenuItem(id: 'm8', nama: 'Air Mineral', harga: 4000, deskripsi: '600ml dingin', kategori: 'Minuman', tersedia: true, stok: 100, fotoUrl: 'assets/menu/air-mineral.png'),
   ];
   static List<CartItem> cart = [];
 
@@ -183,9 +234,8 @@ class AppStore {
     save();
   }
 
-  /// Kurangi stok secara lokal untuk feedback UI segera.
-  /// Pengurangan stok di server ditangani atomik oleh endpoint `POST /api/orders`
-  /// sehingga tidak perlu sync `saveMenu` terpisah (hindari double-reduction).
+  /// Kurangi stok secara lokal (mode mock / feedback UI).
+  /// Pada mode API, pengurangan stok dilakukan atomik oleh server.
   static void reduceStock(List<CartItem> items) {
     for (final ci in items) {
       final mIndex = menus.indexWhere((mi) => mi.id == ci.menu.id);
@@ -208,8 +258,8 @@ class AppStore {
     ChatMessage(id: 'c2', pesananId: 'p1', senderId: 'u3', senderNama: 'Budi Mahasiswa', senderRole: UserRole.customer, text: 'Sedang aja kak, terima kasih 🙏', waktu: DateTime.now().subtract(const Duration(hours: 1, minutes: 15))),
     ChatMessage(id: 'c3', pesananId: 'p2', senderId: 'u2', senderNama: 'Kasir Kantin', senderRole: UserRole.kasir, text: 'Sari, pesananmu diproses ya, estimasi 8 menit.', waktu: DateTime.now().subtract(const Duration(hours: 4))),
   ];
-  static String jamBuka = '07:00';
-  static String jamTutup = '17:00';
+  static String jamBuka = '06:00';
+  static String jamTutup = '22:00';
   static bool tokoBuka = true;
   static String namaKantin = 'Nongkrongin Univ';
   static String alamatKantin = 'Jl. Adisucipto No. 1, Kampus UNHASY';
@@ -240,13 +290,33 @@ class AppStore {
     save();
   }
 
+  /// Kirim pengaturan toko ke server. Error dipropagasikan ke halaman admin.
+  static Future<void> saveSettingsToApi() async {
+    if (ApiConfig.useMock) {
+      save();
+      return;
+    }
+    final settings = await _api.updateSettings({
+      'tokoBuka': tokoBuka,
+      'jamBuka': jamBuka,
+      'jamTutup': jamTutup,
+      'namaKantin': namaKantin,
+      'alamatKantin': alamatKantin,
+      'deskripsiKantin': deskripsiKantin,
+      'tampilMenuHabis': tampilMenuHabis,
+    });
+    _applySettings(settings);
+    save();
+  }
+
   // --- Review & Rating ---
   static final List<Review> reviews = [];
 
   static List<Review> reviewsFor(String menuId) =>
       reviews.where((r) => r.menuId == menuId).toList()..sort((a, b) => b.waktu.compareTo(a.waktu));
 
-  static void addReview(Review r) {
+  static Future<void> addReview(Review r) async {
+    if (!ApiConfig.useMock) await _api.createReview(r);
     reviews.add(r);
     // Update rating rata-rata menu secara lokal.
     final i = menus.indexWhere((m) => m.id == r.menuId);
@@ -258,7 +328,6 @@ class AppStore {
       m.ratingCount = all.length;
     }
     save();
-    _sync(() => _api.createReview(r));
   }
 
   // --- Voucher ---
@@ -272,16 +341,37 @@ class AppStore {
     }
   }
 
-  static void addVoucher(Voucher v) {
-    vouchers.add(v);
+  /// Simpan voucher baru / perubahan voucher lewat satu jalur (POST/PUT).
+  static Future<Voucher> saveVoucher(Voucher v) async {
+    if (!ApiConfig.useMock) {
+      final saved = await _api.saveVoucher(v);
+      final i = vouchers.indexWhere((x) => x.id == saved.id || x.kode == saved.kode);
+      if (i != -1) {
+        vouchers[i] = saved;
+      } else {
+        vouchers.add(saved);
+      }
+      save();
+      return saved;
+    }
+    final i = vouchers.indexWhere((x) => x.id == v.id);
+    if (i != -1) {
+      vouchers[i] = v;
+    } else {
+      vouchers.add(v);
+    }
     save();
-    _sync(() => _api.createVoucher(v));
+    return v;
   }
 
-  static void deleteVoucher(String id) {
+  static Future<void> addVoucher(Voucher v) async {
+    await saveVoucher(v);
+  }
+
+  static Future<void> deleteVoucher(String id) async {
+    if (!ApiConfig.useMock) await _api.deleteVoucher(id);
     vouchers.removeWhere((v) => v.id == id);
     save();
-    _sync(() => _api.deleteVoucher(id));
   }
 
   /// Hitung diskon untuk voucher tertentu di total belanja.
@@ -291,6 +381,27 @@ class AppStore {
     if (!v.aktif) return 0;
     if (v.berlakuHingga != null && v.berlakuHingga!.isBefore(DateTime.now())) return 0;
     return v.hitungDiskon(total);
+  }
+
+  /// Validasi voucher ke server (mode API) atau lokal (mode mock).
+  /// Mengembalikan nominal diskon. Melempar error berisi alasan jika tidak valid.
+  static Future<int> validateVoucher(String kode, int subtotal) async {
+    if (!ApiConfig.useMock) {
+      final data = await _api.applyVoucher(kode, subtotal);
+      return (data['diskon'] as num?)?.toInt() ?? 0;
+    }
+    final v = voucherByKode(kode);
+    if (v == null) throw Exception('Kode voucher tidak ditemukan.');
+    if (!v.aktif) throw Exception('Voucher tidak aktif.');
+    if (v.berlakuHingga != null && v.berlakuHingga!.isBefore(DateTime.now())) {
+      throw Exception('Voucher sudah kedaluwarsa.');
+    }
+    if (subtotal < v.minBelanja) {
+      throw Exception('Minimal belanja Rp${v.minBelanja}.');
+    }
+    final diskon = v.hitungDiskon(subtotal);
+    if (diskon <= 0) throw Exception('Voucher tidak berlaku untuk belanja ini.');
+    return diskon;
   }
 
   // --- Favorit (wishlist) per user ---
@@ -314,11 +425,12 @@ class AppStore {
     return menus.where((m) => set.contains(m.id)).toList();
   }
 
-  // --- Poin Loyalti ---
+  // --- Poin Loyalti (khusus mode mock; mode API dihitung server) ---
   static void addPoints(String userId, int amount) {
     final i = users.indexWhere((u) => u.id == userId);
     if (i != -1) {
       users[i].points += amount;
+      if (currentUser?.id == userId) currentUser = users[i];
       save();
     }
   }
@@ -329,12 +441,41 @@ class AppStore {
     if (i == -1) return 0;
     final used = pointsToUse.clamp(0, users[i].points);
     users[i].points -= used;
+    if (currentUser?.id == userId) currentUser = users[i];
     save();
     return used * 10; // 100 poin -> Rp1.000
   }
-  static void addUser(AppUser u) { users.add(u); save(); _sync(() => _api.register(nama: u.nama, email: u.email, nim: u.identitas, password: u.password, role: u.role.name, kelas: u.kelas)); }
-  static void updateUser(AppUser u){ final i=users.indexWhere((x)=>x.id==u.id); if(i!=-1) users[i]=u; save(); _sync(() => _api.updateUser(u)); }
-  static void deleteUser(String id) { users.removeWhere((x)=>x.id==id); save(); _sync(() => _api.deleteUser(id)); }
+
+  static Future<void> addUser(AppUser u) async {
+    if (!ApiConfig.useMock) {
+      final saved = await _api.createUser(u);
+      users.add(saved);
+    } else {
+      users.add(u);
+    }
+    save();
+  }
+
+  static Future<void> updateUser(AppUser u) async {
+    if (!ApiConfig.useMock) {
+      final saved = await _api.updateUser(u);
+      final i = users.indexWhere((x) => x.id == saved.id);
+      if (i != -1) users[i] = saved;
+      if (currentUser?.id == saved.id) currentUser = saved;
+    } else {
+      final i = users.indexWhere((x) => x.id == u.id);
+      if (i != -1) users[i] = u;
+      if (currentUser?.id == u.id) currentUser = u;
+    }
+    save();
+  }
+
+  static Future<void> deleteUser(String id) async {
+    if (!ApiConfig.useMock) await _api.deleteUser(id);
+    users.removeWhere((x) => x.id == id);
+    if (currentUser?.id == id) currentUser = null;
+    save();
+  }
 
   /// Reset password berdasarkan email/NIM (mode demo).
   static bool resetPasswordByEmail(String email, String newPassword) {
@@ -345,34 +486,242 @@ class AppStore {
     save();
     return true;
   }
-  static void addMenu(MenuItem m){ menus.add(m); save(); _sync(() => _api.saveMenu(m)); }
-  static void updateMenu(MenuItem m){ final i=menus.indexWhere((x)=>x.id==m.id); if(i!=-1) menus[i]=m; save(); _sync(() => _api.saveMenu(m)); }
-  static void deleteMenu(String id){ menus.removeWhere((x)=>x.id==id); save(); _sync(() => _api.deleteMenu(id)); }
+
+  static Future<void> addMenu(MenuItem m) async {
+    if (!ApiConfig.useMock) {
+      final saved = await _api.saveMenu(m);
+      menus.add(saved);
+    } else {
+      menus.add(m);
+    }
+    save();
+  }
+
+  static Future<void> updateMenu(MenuItem m) async {
+    if (!ApiConfig.useMock) {
+      final saved = await _api.saveMenu(m);
+      final i = menus.indexWhere((x) => x.id == saved.id || x.id == m.id);
+      if (i != -1) menus[i] = saved;
+    } else {
+      final i = menus.indexWhere((x) => x.id == m.id);
+      if (i != -1) menus[i] = m;
+    }
+    save();
+  }
+
+  static Future<void> deleteMenu(String id) async {
+    if (!ApiConfig.useMock) await _api.deleteMenu(id);
+    menus.removeWhere((x) => x.id == id);
+    save();
+  }
 
   /// Upload gambar menu ke server. Pada mode mock mengembalikan data URL apa adanya.
   static Future<String> uploadMenuImage(String dataUrl) => _api.uploadImage(dataUrl);
-  static List<ChatMessage> chatFor(String id)=> chats.where((c)=>c.pesananId==id).toList()..sort((a,b)=>a.waktu.compareTo(b.waktu));
-  static int unreadFor(String pid,String myId)=> chats.where((c)=>c.pesananId==pid && c.senderId!=myId && !c.readByReceiver).length;
-  static void sendChat({required String pesananId, required String text}){ final me=currentUser!; final msg=ChatMessage(id:'c${DateTime.now().millisecondsSinceEpoch}', pesananId:pesananId, senderId:me.id, senderNama:me.nama, senderRole:me.role, text:text.trim(), waktu:DateTime.now()); chats.add(msg); save(); _bumpChat(); _sync(() => _api.createChat(msg)); if (_socket != null && _socket!.connected) _socket!.emit('chat:new', msg.toJson()); }
-  static void markRead(String pid,String myId){ for(final c in chats){ if(c.pesananId==pid && c.senderId!=myId) c.readByReceiver=true; } save(); _bumpChat(); _sync(() => _api.markChatRead(pid, myId)); if (_socket != null && _socket!.connected) _socket!.emit('chat:read', {'pesananId': pid, 'senderId': myId}); }
-  static void updatePesananStatus(String pid, OrderStatus s) {
-    final i = pesanans.indexWhere((x) => x.id == pid);
-    if (i != -1) {
-      final p = pesanans[i];
-      pesanans[i] = p.copyWith(status: s);
-      addNotification(
-        userId: p.userId,
-        title: 'Pesanan ${p.nomor}',
-        body: 'Status berubah menjadi ${statusLabel(s)}',
-      );
-      // Beri poin loyalti saat pesanan selesai (1 poin per Rp1.000).
-      if (s == OrderStatus.selesai) {
-        final pts = (p.total ~/ 1000);
-        if (pts > 0) addPoints(p.userId, pts);
+
+  static List<ChatMessage> chatFor(String id) =>
+      chats.where((c) => c.pesananId == id).toList()..sort((a, b) => a.waktu.compareTo(b.waktu));
+
+  static int unreadFor(String pid, String myId) =>
+      chats.where((c) => c.pesananId == pid && c.senderId != myId && !c.readByReceiver).length;
+
+  static Future<void> sendChat({required String pesananId, required String text}) async {
+    final me = currentUser;
+    if (me == null) throw Exception('Sesi tidak valid.');
+    final clean = text.trim();
+    if (clean.isEmpty) return;
+
+    if (!ApiConfig.useMock) {
+      final saved = await _api.createChat(ChatMessage(
+        id: 'temp',
+        pesananId: pesananId,
+        senderId: me.id,
+        senderNama: me.nama,
+        senderRole: me.role,
+        text: clean,
+        waktu: DateTime.now(),
+      ));
+      if (!chats.any((c) => c.id == saved.id)) {
+        chats.add(saved);
+      } else {
+        final i = chats.indexWhere((c) => c.id == saved.id);
+        chats[i] = saved;
       }
+      save();
+      _bumpChat();
+      return;
+    }
+
+    final msg = ChatMessage(
+      id: 'c${DateTime.now().microsecondsSinceEpoch}',
+      pesananId: pesananId,
+      senderId: me.id,
+      senderNama: me.nama,
+      senderRole: me.role,
+      text: clean,
+      waktu: DateTime.now(),
+    );
+    chats.add(msg);
+    save();
+    _bumpChat();
+  }
+
+  static Future<void> markRead(String pid, String myId) async {
+    for (final c in chats) {
+      if (c.pesananId == pid && c.senderId != myId) c.readByReceiver = true;
     }
     save();
-    _sync(() => _api.updateOrderStatus(pid, s));
+    _bumpChat();
+    if (ApiConfig.useMock) return;
+    try {
+      await _api.markChatRead(pid);
+    } catch (_) {
+      // Non-kritis: status baca akan tersinkron saat refresh berikutnya.
+    }
+  }
+
+  /// Buat pesanan. Mode API mengirim item + voucher + usePoints; server
+  /// menghitung harga, diskon, poin, dan stok secara otoritatif.
+  static Future<Pesanan> placeOrder({
+    required String paymentMethod,
+    String? buktiBayarUrl,
+    String? voucherKode,
+    bool usePoints = false,
+    String? catatan,
+  }) async {
+    final user = currentUser;
+    if (user == null) throw Exception('Sesi tidak valid.');
+    if (cart.isEmpty) throw Exception('Keranjang masih kosong.');
+    if (!tokoBuka) throw Exception('Kantin sedang tutup.');
+    for (final ci in cart) {
+      if (!ci.menu.tersedia || ci.qty > ci.menu.stok) {
+        throw Exception('Stok ${ci.menu.nama} tidak mencukupi.');
+      }
+    }
+    if (paymentMethod != 'Tunai' && (buktiBayarUrl == null || buktiBayarUrl.isEmpty)) {
+      throw Exception('Bukti bayar wajib diunggah.');
+    }
+
+    if (!ApiConfig.useMock) {
+      final order = await _api.createOrder(
+        items: List<CartItem>.from(cart),
+        paymentMethod: paymentMethod,
+        buktiBayarUrl: buktiBayarUrl,
+        voucherKode: voucherKode,
+        usePoints: usePoints,
+      );
+      cart.clear();
+      pesanans.removeWhere((p) => p.id == order.id);
+      pesanans.insert(0, order);
+      _notifyStaff(order);
+      save();
+      await _refreshAfterMutation();
+      return order;
+    }
+
+    // --- Mock lokal ---
+    final subtotal = cart.fold(0, (a, b) => a + b.subtotal);
+    var voucherDiscount = 0;
+    if (voucherKode != null && voucherKode.trim().isNotEmpty) {
+      final v = voucherByKode(voucherKode);
+      if (v == null) throw Exception('Kode voucher tidak ditemukan.');
+      if (!v.aktif) throw Exception('Voucher tidak aktif.');
+      if (v.berlakuHingga != null && v.berlakuHingga!.isBefore(DateTime.now())) {
+        throw Exception('Voucher sudah kedaluwarsa.');
+      }
+      if (subtotal < v.minBelanja) throw Exception('Minimal belanja Rp${v.minBelanja}.');
+      voucherDiscount = v.hitungDiskon(subtotal);
+      if (voucherDiscount <= 0) throw Exception('Voucher tidak berlaku untuk belanja ini.');
+    }
+
+    var pointsUsed = 0;
+    var pointsDiscount = 0;
+    if (usePoints) {
+      final maxPoints = (subtotal - voucherDiscount) ~/ 10;
+      pointsUsed = user.points < maxPoints ? user.points : maxPoints;
+      pointsDiscount = pointsUsed * 10;
+    }
+
+    final order = Pesanan(
+      id: 'p${DateTime.now().millisecondsSinceEpoch}',
+      nomor: nextNomor(),
+      customerId: 'c-${user.id}',
+      userId: user.id,
+      customerNama: user.nama,
+      nim: user.identitas,
+      username: user.email,
+      kelas: user.kelas,
+      waktu: DateTime.now(),
+      items: cart
+          .map((ci) => OrderItem(
+                menuId: ci.menu.id,
+                nama: ci.menu.nama,
+                harga: ci.menu.harga,
+                qty: ci.qty,
+              ))
+          .toList(),
+      status: paymentMethod == 'Tunai' ? OrderStatus.menunggu : OrderStatus.verifikasi,
+      metodeBayar: paymentMethod,
+      buktiBayarUrl: buktiBayarUrl,
+      subtotal: subtotal,
+      diskonVoucher: voucherDiscount,
+      diskonPoin: pointsDiscount,
+      poinDipakai: pointsUsed,
+      voucherKode: voucherKode,
+    );
+
+    reduceStock(List<CartItem>.from(cart));
+    if (pointsUsed > 0) redeemPoints(user.id, pointsUsed);
+    pesanans.insert(0, order);
+    cart.clear();
+    _notifyStaff(order);
+    save();
+    return order;
+  }
+
+  static void _notifyStaff(Pesanan p) {
+    for (final u in users) {
+      if (u.role == UserRole.admin || u.role == UserRole.kasir) {
+        addNotification(
+          userId: u.id,
+          title: 'Pesanan Baru: ${p.nomor}',
+          body: '${p.customerNama} • ${p.items.length} item • ${p.total}',
+        );
+      }
+    }
+  }
+
+  /// Perbarui status pesanan. Mode API menunggu server; mode mock lokal.
+  static Future<void> updatePesananStatus(String pid, OrderStatus s) async {
+    final i = pesanans.indexWhere((x) => x.id == pid);
+    if (i == -1) return;
+
+    if (!ApiConfig.useMock) {
+      final updated = await _api.updateOrderStatus(pid, s);
+      final idx = pesanans.indexWhere((x) => x.id == pid);
+      if (idx != -1) pesanans[idx] = updated;
+      addNotification(
+        userId: updated.userId,
+        title: 'Pesanan ${updated.nomor}',
+        body: 'Status berubah menjadi ${statusLabel(s)}',
+      );
+      save();
+      await _refreshAfterMutation();
+      return;
+    }
+
+    final p = pesanans[i];
+    final oldStatus = p.status;
+    pesanans[i] = p.copyWith(status: s);
+    addNotification(
+      userId: p.userId,
+      title: 'Pesanan ${p.nomor}',
+      body: 'Status berubah menjadi ${statusLabel(s)}',
+    );
+    if (s == OrderStatus.selesai && oldStatus != OrderStatus.selesai) {
+      final pts = p.total ~/ 1000;
+      if (pts > 0) addPoints(p.userId, pts);
+    }
+    save();
   }
 
   // --- Notifikasi in-app ---
@@ -388,7 +737,6 @@ class AppStore {
       'read': false,
     });
     save();
-    // Tampilkan notifikasi lokal hanya untuk user yang sedang login.
     if (currentUser?.id == userId) {
       LocalNotificationService.instance.show(title: title, body: body);
     }
@@ -407,8 +755,7 @@ class AppStore {
     save();
   }
 
-  /// Nomor pesanan berurutan, format `NU-YYNNN` (mis. NU-24001).
-  /// Urutan dihitung dari nomor terbesar untuk tahun berjalan.
+  /// Nomor pesanan berurutan untuk mode mock, format `NU-YYNNN`.
   static String nextNomor() {
     final prefix = 'NU-${(DateTime.now().year % 100).toString().padLeft(2, '0')}';
     var maxSeq = 0;
@@ -419,22 +766,6 @@ class AppStore {
       }
     }
     return '$prefix${(maxSeq + 1).toString().padLeft(3, '0')}';
-  }
-
-  static void addPesanan(Pesanan p) {
-    pesanans.add(p);
-    // Beri tahu admin & kasir bahwa ada pesanan baru masuk.
-    for (final u in users) {
-      if (u.role == UserRole.admin || u.role == UserRole.kasir) {
-        addNotification(
-          userId: u.id,
-          title: 'Pesanan Baru: ${p.nomor}',
-          body: '${p.customerNama} • ${p.items.length} item • ${p.total}',
-        );
-      }
-    }
-    save();
-    _sync(() => _api.createOrder(p));
   }
 
   // --- Persistensi lokal (tanpa backend) ---
@@ -476,11 +807,10 @@ class AppStore {
           menus
             ..clear()
             ..addAll(list);
-          // Perbarui gambar bawaan yang masih kosong atau memakai URL lama (Unsplash).
           for (final m in menus) {
             final f = m.fotoUrl;
             final def = defaults[m.id];
-            if ((f == null || f.isEmpty || f.contains('images.unsplash.com')) && def != null) {
+            if ((f == null || f.isEmpty || f.contains('images.unsplash.com') || f.contains('coresg-normal.trae.ai')) && def != null) {
               m.fotoUrl = def;
             }
           }

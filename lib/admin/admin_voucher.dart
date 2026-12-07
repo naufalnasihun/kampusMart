@@ -50,8 +50,15 @@ class _AdminVoucherState extends State<AdminVoucher> {
       ),
     );
     if (ok == true) {
-      AppStore.deleteVoucher(v.id);
-      setState(() {});
+      try {
+        await AppStore.deleteVoucher(v.id);
+        if (!mounted) return;
+        setState(() {});
+      } catch (e) {
+        if (!mounted) return;
+        final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+        showError(context, raw.isEmpty ? 'Gagal menghapus voucher.' : raw);
+      }
     }
   }
 
@@ -185,6 +192,7 @@ class _VoucherFormState extends State<_VoucherForm> {
   late TextEditingController kodeC, namaC, diskonPersenC, diskonNominalC, minBelanjaC;
   bool aktif = true;
   bool pakaiNominal = false;
+  bool _saving = false;
   DateTime? berlakuHingga;
 
   @override
@@ -212,8 +220,8 @@ class _VoucherFormState extends State<_VoucherForm> {
     if (picked != null) setState(() => berlakuHingga = picked);
   }
 
-  void save() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
     final v = Voucher(
       id: widget.existing?.id ?? 'v${DateTime.now().millisecondsSinceEpoch}',
       kode: kodeC.text.trim().toUpperCase(),
@@ -224,14 +232,19 @@ class _VoucherFormState extends State<_VoucherForm> {
       aktif: aktif,
       berlakuHingga: berlakuHingga,
     );
-    if (widget.existing != null) {
-      AppStore.deleteVoucher(widget.existing!.id);
-      AppStore.addVoucher(v);
-    } else {
-      AppStore.addVoucher(v);
+    setState(() => _saving = true);
+    try {
+      await AppStore.saveVoucher(v);
+      if (!mounted) return;
+      widget.onSaved();
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+      showError(context, raw.isEmpty ? 'Gagal menyimpan voucher.' : raw);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    widget.onSaved();
-    Navigator.pop(context);
   }
 
   @override
@@ -297,7 +310,7 @@ class _VoucherFormState extends State<_VoucherForm> {
             ),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Aktif'), value: aktif, onChanged: (v) => setState(() => aktif = v)),
             const SizedBox(height: 16),
-            SizedBox(height: 48, child: FilledButton(onPressed: save, child: const Text('Simpan Voucher'))),
+            SizedBox(height: 48, child: FilledButton(onPressed: _saving ? null : save, child: _saving ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Simpan Voucher'))),
           ],
         ),
       ),

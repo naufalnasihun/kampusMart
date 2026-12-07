@@ -10,7 +10,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await AppStorage.init();
+    await AppStorage.init(useSecureStorage: false);
   });
 
   group('AuthService (mode mock)', () {

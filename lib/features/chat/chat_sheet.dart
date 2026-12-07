@@ -44,11 +44,28 @@ class _ChatSheetState extends State<ChatSheet> {
     super.dispose();
   }
 
-  void send() {
+  bool _sending = false;
+
+  Future<void> send() async {
     final t = ctrl.text.trim();
-    if (t.isEmpty) return;
-    setState(() { AppStore.sendChat(pesananId: widget.pesananId, text: t); ctrl.clear(); });
-    Future.delayed(const Duration(milliseconds: 80), _jump);
+    if (t.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    ctrl.clear();
+    try {
+      await AppStore.sendChat(pesananId: widget.pesananId, text: t);
+      if (!mounted) return;
+      setState(() {});
+      Future.delayed(const Duration(milliseconds: 80), _jump);
+    } catch (e) {
+      if (!mounted) return;
+      ctrl.text = t;
+      final raw = e.toString().replaceAll('Exception: ', '').replaceAll('ApiException: ', '').trim();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(raw.isEmpty ? 'Gagal mengirim pesan.' : raw)),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   String quick(String s) => s;
