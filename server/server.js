@@ -644,7 +644,10 @@ app.post('/api/orders', authenticate, requireRole('customer'), ah(async (req, re
 
     const [orderRows] = await conn.query('SELECT * FROM orders WHERE id = ?', [orderId]);
     await conn.commit();
-    res.status(201).json({ order: mapOrder(orderRows[0]) });
+    const order = mapOrder(orderRows[0]);
+    res.status(201).json({ order });
+    // Beri tahu kasir/admin (dan customer) bahwa ada pesanan baru, real-time.
+    broadcastOrder(order);
   } catch (error) {
     await conn.rollback();
     throw error;

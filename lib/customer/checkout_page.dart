@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
 import '../app_store.dart';
@@ -191,13 +190,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                        child: QrImageView(
-                          data: 'QRIS|NONGKRONGIN-UNHASY|Kantin UNHASY|${rupiah(total)}',
-                          version: QrVersions.auto,
-                          size: 170,
-                          backgroundColor: Colors.white,
-                          eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
-                          dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black),
+                        child: Image.asset(
+                          'assets/qris.jpeg',
+                          width: 220,
+                          fit: BoxFit.contain,
                         ),
                       ),
                       const SizedBox(height: 10),

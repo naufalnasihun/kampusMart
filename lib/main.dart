@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'core/storage.dart';
 import 'core/theme_controller.dart';
@@ -8,11 +10,26 @@ import 'services/local_notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AppStorage.init();
+
+  // PENTING: jangan pernah memblokir `runApp()` dengan operasi plugin yang bisa
+  // lambat/macet. Di Android 12+ sistem menampilkan splash bawaan (ikon aplikasi)
+  // selama Flutter belum menggambar frame pertama; bila inisialisasi menggantung
+  // sebelum `runApp()`, aplikasi tampak "stuck di gambar" selamanya.
+  //
+  // Karena itu tiap langkah dibatasi waktu (timeout) dan kegagalannya diabaikan.
+  try {
+    await AppStorage.init().timeout(const Duration(seconds: 6));
+  } catch (_) {
+    // Storage lambat/tidak tersedia: lanjut tanpa data tersimpan agar UI tetap muncul.
+  }
+
   AppStore.load();
   ThemeController.instance.load();
-  await LocalNotificationService.instance.init();
+
   runApp(const MyApp());
+
+  // Notifikasi diinisialisasi SETELAH UI tampil (tidak boleh menahan startup).
+  unawaited(LocalNotificationService.instance.init());
 }
 
 class MyApp extends StatelessWidget {

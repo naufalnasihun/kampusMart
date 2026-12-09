@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Warna brand Nongkrongin Univ: dipakai untuk splash native agar tidak
+         terlihat "nyangkut" di layar putih saat aplikasi memulai. -->
+    <color name="brand_blue">#0645AD</color>
 </resources>

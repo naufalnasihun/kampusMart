@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../core/constants.dart';
 
@@ -24,16 +26,30 @@ class LocalNotificationService {
     const initSettings = InitializationSettings(android: androidInit, iOS: iosInit);
 
     try {
-      await _plugin.initialize(initSettings);
-      // Minta izin notifikasi untuk Android 13+.
+      // Batasi waktu inisialisasi: pada sebagian device, memanggil plugin ini
+      // bisa menggantung (mis. dialog izin Android 13+). Timeout memastikan
+      // proses startup aplikasi tidak ikut macet.
       await _plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
+          .initialize(initSettings)
+          .timeout(const Duration(seconds: 5));
       _initialized = true;
     } catch (e) {
-      // Di environment web / test, inisialisasi bisa gagal — abaikan.
+      // Di environment web / test, inisialisasi bisa gagal / timeout — abaikan.
       _initialized = false;
     }
+
+    if (!_initialized) return;
+
+    // Minta izin notifikasi untuk Android 13+ di background; tidak boleh
+    // menahan startup maupun memicu exception yang menggagalkan aplikasi.
+    unawaited(
+      _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.requestNotificationsPermission()
+          .catchError((_) => false),
+    );
   }
 
   /// Tampilkan notifikasi lokal.

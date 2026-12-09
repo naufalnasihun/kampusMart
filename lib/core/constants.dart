@@ -1,19 +1,25 @@
-import 'package:flutter/foundation.dart';
-
-/// Base URL Laravel — ganti sesuai env.
-/// Emulator Android: 10.0.2.2 , device fisik: IP LAN, prod: https://api.domain
+/// Konfigurasi backend aplikasi.
+///
+/// Secara default aplikasi berjalan ONLINE memakai backend produksi (Railway),
+/// supaya data sinkron antar perangkat (HP customer ↔ laptop kasir).
+///
+/// Override saat development:
+/// - Backend lokal: --dart-define=API_BASE_URL=http://localhost:3000/api
+///   (emulator Android: http://10.0.2.2:3000/api)
+/// - Mode demo offline (tanpa backend): --dart-define=USE_MOCK=true
 class ApiConfig {
-  /// `true` = demo lokal tanpa backend (default).
-  /// Pakai server Node.js dengan: flutter run --dart-define=USE_API=true
-  static const bool useMock = !bool.fromEnvironment('USE_API', defaultValue: false);
+  static const String _prodBaseUrl =
+      'https://kampusmart-api-production.up.railway.app/api';
+
+  /// `true` = mode demo lokal; data hanya tersimpan di perangkat ini.
+  /// Default `false` (online). Paksa demo: --dart-define=USE_MOCK=true
+  static const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: false);
 
   static String get baseUrl {
     // override via --dart-define=API_BASE_URL=https://...
     const fromDefine = String.fromEnvironment('API_BASE_URL', defaultValue: '');
     if (fromDefine.isNotEmpty) return fromDefine;
-    if (kIsWeb) return 'http://localhost:3000/api';
-    // default: coba localhost; di Android emulator ganti ke 10.0.2.2
-    return 'http://10.0.2.2:3000/api';
+    return _prodBaseUrl;
   }
 
   /// URL server tanpa suffix `/api` — untuk koneksi Socket.IO.

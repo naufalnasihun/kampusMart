@@ -23,6 +23,13 @@ dependencies:
   flutter_local_notifications: ^17.2.4
   flutter_secure_storage: ^11.2.0
 
+# shared_preferences_android 2.5.0 memanggil Kotlin lewat JNI. Di build RELEASE,
+# R8 me-rename class Kotlin yang dicari berdasarkan nama sehingga
+# SharedPreferences.getInstance() GAGAL saat startup (flutter/flutter#194649).
+# Akibatnya seluruh penyimpanan lokal tidak jalan: akun hilang setelah aplikasi
+# ditutup. Kunci ke 2.4.x yang memakai method channel biasa.
+dependency_overrides:
+  shared_preferences_android: ">=2.4.0 <2.5.0"
 
 dev_dependencies:
   flutter_test:
@@ -35,6 +42,7 @@ flutter:
   assets:
     - assets/logo_unhasy.png
     - "assets/Nongkrongin Univ Campus Hangout.png"
+    - assets/qris.jpeg
     - assets/menu/
 
 flutter_launcher_icons:

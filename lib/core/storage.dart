@@ -21,6 +21,10 @@ class AppStorage {
 
   /// [useSecureStorage] hanya dimatikan oleh test yang tidak punya platform
   /// channel secure storage. Aplikasi selalu memakai nilai default `true`.
+  ///
+  /// Semua operasi secure storage diberi timeout 3 detik. Pada beberapa device
+  /// Android, Keystore bisa macet tanpa melempar exception; timeout mencegah
+  /// aplikasi stuck di splash selamanya.
   static Future<void> init({bool useSecureStorage = true}) async {
     _prefs = await SharedPreferences.getInstance();
     _secureReady = false;
@@ -34,17 +38,22 @@ class AppStorage {
     }
 
     try {
-      final stored = await _secure.read(key: _tokenKey);
+      final stored = await _secure
+          .read(key: _tokenKey)
+          .timeout(const Duration(seconds: 3));
       if (stored != null && stored.isNotEmpty) {
         _memToken = stored;
       } else if (legacyToken != null && legacyToken.isNotEmpty) {
-        await _secure.write(key: _tokenKey, value: legacyToken);
+        await _secure
+            .write(key: _tokenKey, value: legacyToken)
+            .timeout(const Duration(seconds: 3));
         _memToken = legacyToken;
       }
       _secureReady = true;
     } catch (_) {
-      // Perangkat/plugin tidak mendukung secure storage. Jangan simpan token
-      // ke SharedPreferences; token hanya berlaku untuk sesi berjalan.
+      // Perangkat/plugin tidak mendukung secure storage, atau timeout.
+      // Jangan simpan token ke SharedPreferences; token hanya berlaku untuk
+      // sesi berjalan.
       if (_memToken == null && legacyToken != null && legacyToken.isNotEmpty) {
         _memToken = legacyToken;
       }

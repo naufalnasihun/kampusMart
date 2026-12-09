@@ -19,6 +19,26 @@ class AppStore {
   static final ValueNotifier<int> chatVersion = ValueNotifier(0);
   static void _bumpChat() => chatVersion.value++;
 
+  /// Versi daftar pesanan — bertambah saat daftar berubah (mis. pesanan baru
+  /// dari customer lewat Socket.IO), agar halaman kasir rebuild tanpa reload.
+  static final ValueNotifier<int> orderVersion = ValueNotifier(0);
+
+  /// Tarik ulang daftar pesanan dari backend. Dipakai saat pesanan baru tiba
+  /// lewat socket agar kasir langsung melihatnya tanpa refresh manual.
+  static Future<void> _resyncOrders() async {
+    if (ApiConfig.useMock) return;
+    try {
+      final serverOrders = await _api.fetchOrders();
+      pesanans
+        ..clear()
+        ..addAll(serverOrders);
+      save();
+      orderVersion.value++;
+    } catch (_) {
+      // Gagal menyegarkan tidak boleh mengganggu alur lain.
+    }
+  }
+
   /// Muat semua data dari backend secara paralel. Error dipropagasikan agar
   /// pemanggil (splash/login) bisa membedakan sesi kedaluwarsa vs gangguan jaringan.
   static Future<void> syncFromApi() async {
@@ -139,22 +159,36 @@ class AppStore {
         final id = (map['id'] ?? map['_id'])?.toString();
         if (id == null) return;
         final i = pesanans.indexWhere((p) => p.id == id);
+        if (i == -1) {
+          // Pesanan baru dari customer: beri tahu kasir lalu tarik ulang daftar
+          // agar pesanan langsung muncul tanpa perlu refresh manual.
+          final staff = currentUser?.role == UserRole.admin ||
+              currentUser?.role == UserRole.kasir;
+          if (staff && currentUser != null) {
+            addNotification(
+              userId: currentUser!.id,
+              title: 'Pesanan baru ${map['nomor'] ?? ''}'.trim(),
+              body: '${map['customerNama'] ?? 'Customer'} · menunggu diproses.',
+            );
+          }
+          unawaited(_resyncOrders());
+          return;
+        }
         final newStatus = OrderStatus.values.firstWhere(
           (s) => s.name == map['status'],
           orElse: () => OrderStatus.menunggu,
         );
-        if (i != -1) {
-          final oldStatus = pesanans[i].status;
-          pesanans[i] = pesanans[i].copyWith(status: newStatus);
-          if (oldStatus != newStatus) {
-            addNotification(
-              userId: map['userId']?.toString() ?? pesanans[i].userId,
-              title: 'Pesanan ${map['nomor'] ?? pesanans[i].nomor}',
-              body: 'Status berubah menjadi ${statusLabel(newStatus)}',
-            );
-          }
+        final oldStatus = pesanans[i].status;
+        pesanans[i] = pesanans[i].copyWith(status: newStatus);
+        if (oldStatus != newStatus) {
+          addNotification(
+            userId: map['userId']?.toString() ?? pesanans[i].userId,
+            title: 'Pesanan ${map['nomor'] ?? pesanans[i].nomor}',
+            body: 'Status berubah menjadi ${statusLabel(newStatus)}',
+          );
         }
         save();
+        orderVersion.value++;
       });
       _socket!.on('chat:new', (data) {
         final map = Map<String, dynamic>.from(data as Map);

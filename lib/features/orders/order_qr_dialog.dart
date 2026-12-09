@@ -26,6 +26,8 @@ void showOrderQr(BuildContext context, {required String nomor, required String c
               ),
               child: QrImageView(
                 data: nomor,
+
+                
                 size: 200,
                 errorCorrectionLevel: QrErrorCorrectLevel.M,
                 backgroundColor: Colors.white,

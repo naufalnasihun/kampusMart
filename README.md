@@ -46,17 +46,23 @@ build ulang.
 
 ## Mode aplikasi
 
-Default aplikasi berjalan **tanpa backend** (data demo lokal, disimpan di
-`SharedPreferences`). Untuk memakai server:
+Default aplikasi berjalan **online** memakai backend produksi
+(`https://kampusmart-api-production.up.railway.app/api`) agar data sinkron
+antar perangkat (HP customer ↔ laptop kasir).
+
+Override saat development:
 
 ```bash
-flutter run --dart-define=USE_API=true --dart-define=API_BASE_URL=http://10.0.2.2:3000/api
+# Backend lokal
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api
+
+# Mode demo offline (tanpa backend, data hanya di perangkat ini)
+flutter run --dart-define=USE_MOCK=true
 ```
 
 - Emulator Android: `http://10.0.2.2:3000/api`
 - Web/desktop: `http://localhost:3000/api`
-- Perangkat fisik: ganti dengan IP LAN komputer server.
-- Produksi: gunakan URL HTTPS.
+- Perangkat fisik (server lokal): ganti dengan IP LAN komputer server.
 
 ## Menjalankan backend
 

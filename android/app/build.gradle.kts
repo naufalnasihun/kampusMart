@@ -25,6 +25,13 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")
+            // R8 aktif di build release. Tambahkan aturan keep untuk class Kotlin
+            // yang dipanggil plugin lewat JNI (lihat proguard-rules.pro) agar
+            // SharedPreferences/path_provider tidak crash di release build.
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

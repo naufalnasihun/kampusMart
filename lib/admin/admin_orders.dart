@@ -17,7 +17,19 @@ class _AdminOrdersState extends State<AdminOrders> {
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    // Segarkan tampilan saat socket menerima pesanan baru / status berubah.
+    AppStore.orderVersion.addListener(_onOrdersChanged);
+  }
+
+  void _onOrdersChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    AppStore.orderVersion.removeListener(_onOrdersChanged);
     _search.dispose();
     super.dispose();
   }

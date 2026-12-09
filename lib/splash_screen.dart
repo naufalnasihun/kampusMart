@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -147,24 +148,34 @@ class _SplashScreenState extends State<SplashScreen>
     ]).animate(_tapBounce);
   }
 
+  Timer? _safetyTimer;
+
   void _startSplash() {
-    final sessionFuture = _prepareSession();
+    _prepareSession();
     final animationFuture = _intro.forward();
-    _finish(animationFuture, sessionFuture);
+    _finish(animationFuture);
+    // Safety net: paksa navigasi setelah 8 detik walau animasi/sesi macet.
+    _safetyTimer = Timer(const Duration(seconds: 8), () {
+      if (mounted) _goToNextPage();
+    });
   }
 
-  Future<void> _finish(
-    TickerFuture animationFuture,
-    Future<void> sessionFuture,
-  ) async {
-    await animationFuture;
-    await sessionFuture;
+  Future<void> _finish(TickerFuture animationFuture) async {
+    try {
+      await animationFuture;
+    } catch (_) {
+      // Animasi dibatalkan (mis. widget di-dispose). Abaikan.
+    }
     if (!mounted) return;
+    _safetyTimer?.cancel();
     _goToNextPage();
   }
 
   /// Siapkan sesi sambil splash tetap beranimasi.
-  Future<void> _prepareSession() async {
+  ///
+  /// Hanya baca token & role dari cache (cepat, in-memory). Sinkronisasi API
+  /// dijalankan di background SETELAH navigasi agar splash tidak pernah macet.
+  void _prepareSession() {
     final token = AppStorage.token;
     final userJson = AppStorage.userJson;
 
@@ -190,24 +201,20 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     }
     _target = _targetFor(cachedRole);
+  }
 
+  /// Sinkronisasi data dari backend di background setelah navigasi.
+  /// Gagal tidak memengaruhi UI karena data cache sudah dipakai.
+  Future<void> _syncInBackground() async {
     try {
-      await AppStore.syncFromApi().timeout(const Duration(seconds: 3));
+      await AppStore.syncFromApi().timeout(const Duration(seconds: 10));
     } on ApiException catch (e) {
       if (e.isUnauthorized) {
         await AppStorage.clear();
         AppStore.currentUser = null;
-        _target = _SplashTarget.login;
-        return;
       }
-      // Gangguan jaringan: lanjut dengan data cache.
     } catch (_) {
       // Timeout/jaringan: lanjut dengan data cache.
-    }
-
-    final currentUser = AppStore.currentUser;
-    if (currentUser != null) {
-      _target = _targetFor(currentUser.role);
     }
   }
 
@@ -237,6 +244,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   void _goToNextPage() {
+    _safetyTimer?.cancel();
     final Widget destination;
     switch (_target) {
       case _SplashTarget.admin:
@@ -266,10 +274,16 @@ class _SplashScreenState extends State<SplashScreen>
         },
       ),
     );
+
+    // Sync data dari backend di background setelah navigasi.
+    if (_target != _SplashTarget.login) {
+      _syncInBackground();
+    }
   }
 
   @override
   void dispose() {
+    _safetyTimer?.cancel();
     _intro.dispose();
     _tapBounce.dispose();
     super.dispose();
