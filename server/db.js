@@ -228,6 +228,22 @@ async function migrate(p) {
   await tryQuery(p, "CREATE INDEX idx_menus_kategori ON menus (kategori)");
 }
 
+/// Buat akun jika belum ada (berdasarkan email atau NIM). Tidak menimpa
+/// akun yang sudah ada sehingga password pengguna tidak berubah.
+async function ensureAccount(p, email, plain, nama, nim, role) {
+  const [rows] = await p.query(
+    'SELECT id FROM users WHERE email = ? OR nim = ? LIMIT 1',
+    [email, nim]
+  );
+  if (rows.length > 0) return;
+  const hash = await bcrypt.hash(plain, 10);
+  await p.query(
+    'INSERT INTO users (email, password, nama, nim, role, kelas) VALUES (?, ?, ?, ?, ?, NULL)',
+    [email, hash, nama, nim, role]
+  );
+  console.log(`[SEED] Akun ${role} dibuat: ${email}`);
+}
+
 async function seed(p) {
   const [[userCount]] = await p.query('SELECT COUNT(*) AS total FROM users');
   if (userCount.total === 0) {
@@ -259,6 +275,11 @@ async function seed(p) {
     }
     if (initialUsers.length > 0) console.log(`Initial users seeded (${initialUsers.length})`);
   }
+
+  // Pastikan akun kasir & admin selalu tersedia agar dapat login (idempoten).
+  // Dibuat hanya jika belum ada, sehingga aman dijalankan berulang kali.
+  await ensureAccount(p, 'admin@unhasy.ac.id', 'admin123', 'Admin UNHASY', 'ADM001', 'admin');
+  await ensureAccount(p, 'kasir@unhasy.ac.id', 'kasir123', 'Kasir Kantin', 'KSR001', 'kasir');
 
   const menuImages = {
     'Ayam Geprek': 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Indonesian%20ayam%20geprek%20crispy%20fried%20chicken%20with%20spicy%20sambal%20food%20photography&image_size=square',
