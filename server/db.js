@@ -229,24 +229,34 @@ async function migrate(p) {
 }
 
 /// Buat akun jika belum ada (berdasarkan email atau NIM). Bila akun sudah ada
-/// tetapi password-nya tidak cocok, password diselaraskan ke nilai default.
+/// tetapi email/password-nya tidak cocok, akun diselaraskan agar bisa login.
 async function ensureAccount(p, email, plain, nama, nim, role) {
-  const [rows] = await p.query(
-    'SELECT id, password FROM users WHERE email = ? OR nim = ? LIMIT 1',
-    [email, nim]
-  );
-  if (rows.length > 0) {
-    // Akun sudah ada. Bila password-nya tidak cocok (mis. akun lama dengan
-    // password lain), selaraskan agar akun demo selalu bisa login.
-    const cocok = await bcrypt.compare(plain, rows[0].password);
+  const hash = await bcrypt.hash(plain, 10);
+
+  // 1. Akun dengan email ini sudah ada: pastikan password & role benar.
+  const [byEmail] = await p.query('SELECT id, password FROM users WHERE email = ? LIMIT 1', [email]);
+  if (byEmail.length > 0) {
+    const cocok = await bcrypt.compare(plain, byEmail[0].password);
     if (!cocok) {
-      const hash = await bcrypt.hash(plain, 10);
-      await p.query('UPDATE users SET password = ?, role = ? WHERE id = ?', [hash, role, rows[0].id]);
+      await p.query('UPDATE users SET password = ?, role = ? WHERE id = ?', [hash, role, byEmail[0].id]);
       console.log(`[SEED] Password akun ${role} diselaraskan: ${email}`);
     }
     return;
   }
-  const hash = await bcrypt.hash(plain, 10);
+
+  // 2. Email belum terdaftar, tetapi NIM sudah dipakai akun lain (mis. akun lama
+  //    dengan email berbeda). Selaraskan email, password, nama, dan role-nya.
+  const [byNim] = await p.query('SELECT id FROM users WHERE nim = ? LIMIT 1', [nim]);
+  if (byNim.length > 0) {
+    await p.query(
+      'UPDATE users SET email = ?, password = ?, nama = ?, role = ? WHERE id = ?',
+      [email, hash, nama, role, byNim[0].id]
+    );
+    console.log(`[SEED] Akun ${role} diselaraskan: ${email}`);
+    return;
+  }
+
+  // 3. Belum ada sama sekali: buat akun baru.
   await p.query(
     'INSERT INTO users (email, password, nama, nim, role, kelas) VALUES (?, ?, ?, ?, ?, NULL)',
     [email, hash, nama, nim, role]
