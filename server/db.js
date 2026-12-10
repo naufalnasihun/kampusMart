@@ -228,14 +228,24 @@ async function migrate(p) {
   await tryQuery(p, "CREATE INDEX idx_menus_kategori ON menus (kategori)");
 }
 
-/// Buat akun jika belum ada (berdasarkan email atau NIM). Tidak menimpa
-/// akun yang sudah ada sehingga password pengguna tidak berubah.
+/// Buat akun jika belum ada (berdasarkan email atau NIM). Bila akun sudah ada
+/// tetapi password-nya tidak cocok, password diselaraskan ke nilai default.
 async function ensureAccount(p, email, plain, nama, nim, role) {
   const [rows] = await p.query(
-    'SELECT id FROM users WHERE email = ? OR nim = ? LIMIT 1',
+    'SELECT id, password FROM users WHERE email = ? OR nim = ? LIMIT 1',
     [email, nim]
   );
-  if (rows.length > 0) return;
+  if (rows.length > 0) {
+    // Akun sudah ada. Bila password-nya tidak cocok (mis. akun lama dengan
+    // password lain), selaraskan agar akun demo selalu bisa login.
+    const cocok = await bcrypt.compare(plain, rows[0].password);
+    if (!cocok) {
+      const hash = await bcrypt.hash(plain, 10);
+      await p.query('UPDATE users SET password = ?, role = ? WHERE id = ?', [hash, role, rows[0].id]);
+      console.log(`[SEED] Password akun ${role} diselaraskan: ${email}`);
+    }
+    return;
+  }
   const hash = await bcrypt.hash(plain, 10);
   await p.query(
     'INSERT INTO users (email, password, nama, nim, role, kelas) VALUES (?, ?, ?, ?, ?, NULL)',
